@@ -2,9 +2,9 @@ create database onefold;
 
 \c onefold
 
-create table checkpoints(
+create table activity (
     id bigserial primary key,
-    summary text not null, 
-    raw text not null, 
-    created_at timestamptz not null default now() 
-); 
+    author text not null,
+    content text not null,
+    created_at timestamptz not null default now()
+);

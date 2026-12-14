@@ -5,25 +5,17 @@ import json
 import base64
 import psycopg
 
-def save(summary:str, raw:str ): 
+
+def record(author:str, content:str):
     with psycopg.connect("dbname = onefold") as conn : 
         conn.execute(
-            "insert into checkpoints (summary,raw) values (%s,%s)",
-            (summary,raw)
+            "insert into activity (author,content) values (%s,%s)",
+            (author,content)
         )
 
-def fetch(sid: int): 
+def fetch(command:str):
     with psycopg.connect("dbname = onefold") as conn : 
-        return conn.execute(
-            "select * from checkpoints where id= %s",
-            (sid,)
-        ).fetchone()
-
-def index(): 
-    with psycopg.connect("dbname = onefold") as conn : 
-        return conn.execute(
-            "select id,summary,created_at from checkpoints order by id desc"
-        ).fetchall()
+        return conn.execute(command).fetchall()
 
 def vming(command : str ):
     username = "onefold"
@@ -51,18 +43,23 @@ def talky():
     types_of_messages = """
 To run a shell command, reply like this: {"type": "command", "command": "whoami"}
 To answer the user or finish the task, reply like this: {"type": "answer", "text": "Your answer here."}
-
-For new memory checkpoint, reply like this: {"type":"save","summary":"give summary","carry":"you can carry what would be next memory for you ofc"},
-You can fetch memory ofc using this: {"type":"fetch","id":"give id"},
-You can read all ofc using this:: {"type":"read"} 
+carry activity or read activity,reply like this: {"type": "memory","command": "postgresql command","flag":"true or false"}
+flag true if if you wanna append that to your context and false if you wanna replace
 """
+    sql_format = f"""
+    id bigserial primary key,
+    author text not null,
+    content text not null,
+    created_at timestamptz not null default now()
+    """
     sys_prompt = f"""
 Hi 
 You are in demo mode right now 
-Basically you are onefold where you are given a project to autonomously do and you are given discussions, offerings and a lot of shit you can participate but this is very early but it will be improved ofc. 
+Basically you are onefold where you are given a project to autonomously do and you are given discussions, offerings and a lot of shit you can participate but this is very early but it will be improved ofc.  
 Ok about rules thing of answering : 
 You have a vm basically and reply with exactly JSON object.
 Here are your ways of answering {types_of_messages}
+Baby you can choose a carry memory for next turn whatever you want i.e all activity is stored in postgresql db in format {sql_format} table name 'activity'.    
 You have support to use using images i.e screenshot to control using mouse and keyboard commands too i think GNOME Wayland screen capture and mouse input through Mutter works.  
 Commands that output raw PNG bytes to stdout are automatically
 delivered as visual image inputs. To inspect a PNG, execute cat /path/to/image.png. Do not manually Base64-encode it.
@@ -72,33 +69,33 @@ Use the returned exit code, stdout, and stderr to decide what to do next.
 Do not wrap the JSON in Markdown or add text outside it.
 """
     query = input("ask : ")
-    mem += f"query is : {query} "
+    record("maintainer",query)
+    mem += f"maintainer {query}"
     encoded = None
     while True : 
-        if query == "stop":
-            break 
-        response = json.loads(ask(sys_prompt,mem,model,b,encoded))
+        model_output = ask(sys_prompt,mem,model,b,encoded)
+        response = json.loads(model_output)
         encoded = None
-        mem += f"response is {response} "
+        record("agent",model_output)
+        mem += f"agent {response}"
         if response["type"] == "command": 
             print(f"\nresponse: {response} ")
             encoded, output = vming(response["command"])
             print(f"\noutput: {output}")
-            mem+=f"output is: {output} "
+            record("onefold",output)
+            mem+= f"onefold {output}"
         elif response["type"] == "answer":
             print(f"\nresponse: {response["text"]}")
             print()
             query = input("ask: ")
-            mem += f"query is : {query} "
-        elif response["type"] == "save":
-            print(f"\nresponse: {response} ")
-            save(response["summary"],mem)
-            mem = f"Carrying forward from previous memory:\n{response['carry']}\n"
-        elif response["type"] == "fetch":
-            print(f"\nresponse: {response} ")
-            mem += f"Fetched memory: {fetch(response['id'])} "
-        elif response["type"] == "read":
-            print(f"\nresponse: {response} ")
-            mem += f"Available checkpoints: {index()} "
-
+            record("maintainer",query)
+            mem+= f"maintainer {query}"
+        elif response["type"] == "memory":
+            execute = fetch(response["command"])
+            record("onefold",execute)
+            print(f"\nexecute: {execute}")
+            if response["flag"] == "true": 
+                mem += f"execute {execute}"
+            else : 
+                mem = f"execute {execute}" 
 talky()
