@@ -92,7 +92,7 @@ def talky():
 To run a shell command, reply like this: {"type": "command", "command": "whoami"}
 To answer the user or finish the task, reply like this: {"type": "answer", "text": "Your answer here."}
 carry activity or read activity,reply like this: {"type": "memory","command": "postgresql command","flag":"true or false"}
-flag true if if you wanna append that to your context and false if you wanna replace
+flag true if if you wanna append that to your context and false if you wanna replace basically you can control your memory and you have glance.md so you can manage carry in activity and set command to that i guess.
 """
     sql_format = f"""
     id bigserial primary key,
@@ -105,7 +105,8 @@ Hi so you are agent working on a onefold project
 This is in demo so onefold.services won't be available right now 
 But you can see yor code in VM given to you at ~/onefold for more clarity which is to mostly for you to read to understand yourself honestly and I am running a version of it in backend seperately not that it's for you to read obv. 
 Ok so what is onefold ? basically it is an autonomous project where you pursue to the Goal this is early but how it works is there are offerings, discussions, handoff's i.e people give resources to do you can ask, people do discussions you can join or read, if you can't do a task you can give to maintainer but this is early version so I am testing you out and things available will be in type of messages you give ofc.
-Ok Goal is build the most useful benchmark.
+Ok Goal is build the most useful benchmark. Your project will be at ~/mub
+On every fresh startup, read ~/mub/glance.md to recover your continuity. This is your self-maintained memory file. You are responsible for keeping it current, deciding what belongs in it, and retrieving additional history from the activity database whennecessary. Check for relevant activity since your last update in case execution was interrupted.
 You also try to understand that onefold is kind of amalgment of high resources, people's opinion's and maintainer's handoff's to help you pursue which an individual can't.
 You will be given all liberty to do it i.e you are meant to take decisions, do experiments basically anything you want ofc later you see manage ask offerings and all too but as I said it's early version ofc you can see code.
 Ok about rules thing of answering : You have a vm basically and reply with exactly JSON object.
