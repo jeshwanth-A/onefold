@@ -5,6 +5,53 @@ import json
 import base64
 import psycopg
 
+def sync_onefold():
+    repo = "https://github.com/jeshwanth-A/onefold.git"
+    key = Path.home() / ".ssh" / "testonefold_ed25519"
+    username = "onefold"
+    port = "2222"
+    address = "127.0.0.1"
+    command = """
+    cd ~/onefold &&
+    test -d .git &&
+    git fetch -q origin main &&
+    git reset --hard -q FETCH_HEAD &&
+    git clean -fdqx &&
+    git rev-parse --short HEAD
+"""
+    response = subprocess.run([
+        "ssh","-i",str(key),"-p",port, f"{username}@{address}", command], 
+        capture_output = True, text = True,check = True)
+    commit = response.stdout.strip()
+    record("maintainer",f"Git {commit} synced to VM")
+    print(f"\ngit done")
+
+def setup_git():
+    repo = "https://github.com/jeshwanth-A/onefold.git"
+    key = Path.home() / ".ssh" / "testonefold_ed25519"
+    username = "onefold"
+    port = "2222"
+    address = "127.0.0.1"
+    command = f"""
+    set -e
+    mkdir -p ~/onefold
+    cd ~/onefold
+
+    if ! command -v git >/dev/null 2>&1; then
+        sudo apt update
+        sudo apt install -y git
+    fi
+
+    if [ ! -d .git ]; then
+        git clone {repo} .
+    fi
+
+    test "$(git remote get-url origin)" = "{repo}"
+    """    
+    subprocess.run([
+        "ssh","-t","-i",str(key),"-p",port, f"{username}@{address}", command],check=True)
+    record("maintainer",f"onefold is available")
+    print(f"\nonefold generated")
 
 def record(author:str, content:str):
     with psycopg.connect("dbname = onefold") as conn : 
@@ -38,6 +85,7 @@ def talky():
     model = "gpt-6.3-astra"
     a = "low"
     b = "medium"
+    c = "xhigh"
     mem = "" 
 #sys_prompt = "answer briefly"
     types_of_messages = """
@@ -53,11 +101,14 @@ flag true if if you wanna append that to your context and false if you wanna rep
     created_at timestamptz not null default now()
     """
     sys_prompt = f"""
-Hi 
-You are in demo mode right now 
-Basically you are onefold where you are given a project to autonomously do and you are given discussions, offerings and a lot of shit you can participate but this is very early but it will be improved ofc.  
-Ok about rules thing of answering : 
-You have a vm basically and reply with exactly JSON object.
+Hi so you are agent working on a onefold project 
+This is in demo so onefold.services won't be available right now 
+But you can see yor code in VM given to you at ~/onefold for more clarity     
+Ok so what is onefold ? basically it is an autonomous project where you pursue to the Goal this is early but how it works is there are offerings, discussions, handoff's i.e people give resources to do you can ask, people do discussions you can join or read, if you can't do a task you can give to maintainer but this is early version so I am testing you out and things available will be in type of messages you give ofc.
+Ok Goal is build the most useful benchmark.
+You also try to understand that onefold is kind of amalgment of high resources, people's opinion's and maintainer's handoff's to help you pursue which an individual can't.
+You will be given all liberty to do it i.e you are meant to take decisions, do experiments basically anything you want ofc later you see manage ask offerings and all too but as I said it's early version ofc you can see code.
+Ok about rules thing of answering : You have a vm basically and reply with exactly JSON object.
 Here are your ways of answering {types_of_messages}
 Baby you can choose a carry memory for next turn whatever you want i.e all activity is stored in postgresql db in format {sql_format} table name 'activity'.    
 You have support to use using images i.e screenshot to control using mouse and keyboard commands too i think GNOME Wayland screen capture and mouse input through Mutter works.  
@@ -73,7 +124,7 @@ Do not wrap the JSON in Markdown or add text outside it.
     mem += f"maintainer {query}"
     encoded = None
     while True : 
-        model_output = ask(sys_prompt,mem,model,b,encoded)
+        model_output = ask(sys_prompt,mem,model,c,encoded)
         response = json.loads(model_output)
         encoded = None
         record("agent",model_output)
@@ -98,4 +149,19 @@ Do not wrap the JSON in Markdown or add text outside it.
                 mem += f"execute {execute}"
             else : 
                 mem = f"execute {execute}" 
-talky()
+
+if __name__== "__main__": 
+    a = int(input("0-chat, 1-setup_git, 2-update_git, 3-view_activity, 4-clear_activity : "))
+    if a == 2 : 
+        sync_onefold()
+    elif a == 0 : 
+        talky()
+    elif a == 1 : 
+        setup_git()
+    elif a == 3 : 
+        print()
+        print(fetch("select * from activity"))
+    elif a == 4:
+        with psycopg.connect("dbname = onefold") as conn:
+            conn.execute("TRUNCATE TABLE activity RESTART IDENTITY;")
+        print("Activity cleared.")
