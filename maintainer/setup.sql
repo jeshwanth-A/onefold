@@ -20,3 +20,10 @@ CREATE TABLE discussions (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     likes INTEGER NOT NULL DEFAULT 0 CHECK (likes >= 0)
 );
+
+CREATE TABLE handoff (
+    id BIGSERIAL PRIMARY KEY,
+    content TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+

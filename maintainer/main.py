@@ -63,7 +63,6 @@ def record(author:str, content:str):
             "insert into activity (author,content) values (%s,%s)",
             (author,content)
         )
-
 def fetch(command:str):
     try : 
         with psycopg.connect(os.environ["DATABASE_URL"]) as conn : 
@@ -89,10 +88,17 @@ def vming(command : str ):
         return None, f"returncode:{response.returncode}\nstdout:{response.stdout}\nstderr:{response.stderr}" 
 
 if __name__ == "__main__": 
-    a = int(input("\n0-toggles\n0.1-toggle agent\n0.2-toggle website\n0.3-toggle db\n\n1-database\n1.1-reset discussions\n1.2-reset activity\n1.3-view discussions\n1.4-view activity\n2-VM\n2.1-sync git with onefold\n2.2-setup git in VM"))
-    if a == 2.1 : 
+    a = int(input("\npress 2 for now -- 0-toggles\n0.1-toggle agent\n0.2-toggle website\n0.3-toggle db\n\n1-database\n1.1-reset discussions\n1.2-reset activity\n1.3-view discussions\n1.4-view activity\n2-VM\n2.1-sync git with onefold\n2.2-setup git in VM"))
+    if a == 2 : 
         sync_onefold()
     elif a == 0.1 : 
-        talky()
+        print("wait")
+        #talky()
     elif a == 2.2 : 
         setup_git()
+    elif a == 0 : 
+        handoffs = fetch("select * from handoff")
+        print(handoffs)
+        while True : 
+            query = input ("maintainer: ")
+            record("maintainer",query)
