@@ -1,68 +1,28 @@
+
 import subprocess 
 from model import ask
 from pathlib import Path 
 import json 
+import os
 import base64
 import psycopg
+from dotenv import load_dotenv
 
-def sync_onefold():
-    repo = "https://github.com/jeshwanth-A/onefold.git"
-    key = Path.home() / ".ssh" / "testonefold_ed25519"
-    username = "onefold"
-    port = "2222"
-    address = "127.0.0.1"
-    command = """
-    cd ~/onefold &&
-    test -d .git &&
-    git fetch -q origin main &&
-    git reset --hard -q FETCH_HEAD &&
-    git clean -fdqx &&
-    git rev-parse --short HEAD
-"""
-    response = subprocess.run([
-        "ssh","-i",str(key),"-p",port, f"{username}@{address}", command], 
-        capture_output = True, text = True,check = True)
-    commit = response.stdout.strip()
-    record("maintainer",f"Git {commit} synced to VM")
-    print(f"\ngit done")
-
-def setup_git():
-    repo = "https://github.com/jeshwanth-A/onefold.git"
-    key = Path.home() / ".ssh" / "testonefold_ed25519"
-    username = "onefold"
-    port = "2222"
-    address = "127.0.0.1"
-    command = f"""
-    set -e
-    mkdir -p ~/onefold
-    cd ~/onefold
-
-    if ! command -v git >/dev/null 2>&1; then
-        sudo apt update
-        sudo apt install -y git
-    fi
-
-    if [ ! -d .git ]; then
-        git clone {repo} .
-    fi
-
-    test "$(git remote get-url origin)" = "{repo}"
-    """    
-    subprocess.run([
-        "ssh","-t","-i",str(key),"-p",port, f"{username}@{address}", command],check=True)
-    record("maintainer",f"onefold is available")
-    print(f"\nonefold generated")
+load_dotenv()
 
 def record(author:str, content:str):
-    with psycopg.connect("dbname = onefold") as conn : 
+    with psycopg.connect(os.environ["DATABASE_URL"]) as conn : 
         conn.execute(
             "insert into activity (author,content) values (%s,%s)",
             (author,content)
         )
 
 def fetch(command:str):
-    with psycopg.connect("dbname = onefold") as conn : 
-        return conn.execute(command).fetchall()
+    try : 
+        with psycopg.connect(os.environ["DATABASE_URL"]) as conn : 
+            return conn.execute(command).fetchall() 
+    except psycopg.Error as e :
+            return f"SQL Error: {e}"
 
 def vming(command : str ):
     username = "onefold"
@@ -108,7 +68,7 @@ carry activity or read activity,reply like this: {"type": "memory","command": "p
 flag true if if you wanna append that to your context and false if you wanna replace basically you can control your memory and you have glance.md so you can manage carry in activity and set command to that i guess.
 Or even simpler you can do this too, reply like this : {"type": "set_memory", "text":"replace memory with this"} 
 To handoff, reply like this: {"type":"handoff","task":"enter task here"}
-Discussions you can basically do commands on it i.e read at any time and reply ofc, reply like this: {"type": "discussions","command": "postgresql command"}  
+Discussions you can basically do commands on it i.e read at any time and reply ofc use user_name 'agent' for your reply, reply like this: {"type": "discussions","command": "postgresql command"}  
 """
     sys_prompt = f"""
 Hi so you are agent working on a onefold project.
@@ -154,7 +114,7 @@ Do not wrap the JSON in Markdown or add text outside it.
             mem += f"maintainer {query}"
         elif response["type"] == "memory":
             execute = fetch(response["command"])
-            record("onefold",execute)
+            record("onefold",str(execute))
             print(f"\nexecute: {execute}")
             if response["flag"] == "true":  
                 mem += f"execute {execute}"
@@ -167,22 +127,7 @@ Do not wrap the JSON in Markdown or add text outside it.
             mem = response["text"]
         elif response["type"] == "discussions":
             execute = fetch(response["command"])
-            record("onefold",execute)
+            record("onefold",str(execute))
             print(f"\nexecute: {execute}")
             mem += f"execute {execute}"
-            
-if __name__== "__main__": 
-    a = int(input("0-chat, 1-setup_git, 2-update_git, 3-view_activity, 4-clear_activity : "))
-    if a == 2 : 
-        sync_onefold()
-    elif a == 0 : 
-        talky()
-    elif a == 1 : 
-        setup_git()
-    elif a == 3 : 
-        print()
-        print(fetch("select * from activity"))
-    elif a == 4:
-        with psycopg.connect("dbname = onefold") as conn:
-            conn.execute("TRUNCATE TABLE activity RESTART IDENTITY;")
-        print("Activity cleared.")
+
