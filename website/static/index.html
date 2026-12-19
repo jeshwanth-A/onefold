@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101113">
+  <title>Onefold Demo · Most Useful Benchmark</title>
+  <link rel="icon" href="/static/mark.svg">
+  <link rel="preload" href="/static/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/terrain.js" defer></script>
+  <script src="/static/app.js" type="module"></script>
+</head>
+<body>
+<header class="navbar">
+  <div class="wrap nav-content">
+    <a class="brand" href="/" aria-label="Onefold home"><img src="/static/mark.svg" alt="">Onefold</a>
+    <span class="slash" aria-hidden="true">/</span>
+    <div class="dropdown">
+      <button id="projects" class="subtle" aria-expanded="false" aria-controls="project-menu">Projects <i data-icon="down"></i></button>
+      <div class="popover projects" id="project-menu" hidden>
+        <a href="/mub"><span><b>MUB</b><small>Most Useful Benchmark</small></span><i data-icon="check"></i></a>
+      </div>
+    </div>
+    <div class="grow"></div>
+    <div class="dropdown">
+      <button id="status" class="subtle" aria-label="Sync status" title="Sync status" aria-expanded="false" aria-controls="sync-menu">
+        <span class="dot"></span><span id="status-label" role="status">Connecting</span><i data-icon="down"></i>
+      </button>
+      <div id="sync-menu" class="popover scroll" hidden>
+        <strong id="sync-state">Refreshing every 5 seconds</strong>
+        <small id="sync-time"></small>
+        <button id="refresh"><i data-icon="refresh"></i>Refresh once</button>
+      </div>
+    </div>
+    <div class="rule"></div>
+    <button id="about" class="subtle"><i data-icon="info"></i><span>What is Onefold?</span></button>
+    <a class="button github" href="https://github.com/jeshwanth-A/onefold" target="_blank" rel="noopener noreferrer" aria-label="Read source on GitHub">
+      <i data-icon="github"></i><span>Read source</span>
+    </a>
+  </div>
+</header>
+<main>
+  <div class="hero">
+    <canvas id="terrain" aria-hidden="true"></canvas>
+    <div class="wrap project">
+      <div class="project-line"><h1>MUB</h1><span class="demo">Demo</span></div>
+      <p>Most Useful Benchmark</p>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="notice" id="notice" hidden role="status"></div>
+    <div class="board">
+      <section id="activity" class="panel">
+        <div class="panel-head">
+          <h2><i data-icon="pulse"></i>Activity</h2>
+          <div class="grow"></div>
+          <button class="icon-button" id="find" aria-label="Search activity" aria-expanded="false" aria-controls="search" title="Search activity"><i data-icon="search"></i></button>
+          <button class="icon-button" id="expand" aria-label="Expand activity" title="Expand activity" aria-pressed="false"><i data-icon="expand"></i></button>
+        </div>
+        <div class="filters" role="group" aria-label="Filter activity">
+          <button data-source="" aria-pressed="true">All</button>
+          <button data-source="agent" aria-pressed="false">Agent</button>
+          <button data-source="onefold" aria-pressed="false">Onefold</button>
+          <button data-source="maintainer" aria-pressed="false">Maintainer</button>
+          <button data-source="handoff" aria-pressed="false">Handoffs</button>
+        </div>
+        <div id="search" hidden>
+          <input type="search" id="term" maxlength="150" placeholder="Search activity…" aria-label="Search activity">
+          <button id="clear-search" class="icon-button" aria-label="Close search"><i data-icon="x"></i></button>
+        </div>
+        <div class="scroll activity-scroll">
+          <div class="log" id="log"><p class="empty">Loading activity…</p></div>
+          <button class="more" id="more-activity" hidden>Load earlier activity</button>
+        </div>
+      </section>
+      <section id="files" class="panel">
+        <div class="panel-head">
+          <h2><i data-icon="folder"></i>Files</h2>
+          <div class="grow"></div><span class="soon">Coming soon</span>
+        </div>
+      </section>
+      <section id="offerings" class="panel">
+        <div class="panel-head">
+          <h2><i data-icon="gift"></i>Offerings</h2>
+          <div class="grow"></div><span class="soon">Coming soon</span>
+        </div>
+      </section>
+      <section id="discussions" class="panel">
+        <div class="panel-head">
+          <h2><i data-icon="messages"></i>Discussions <span class="count" id="thread-count" hidden></span></h2>
+          <div class="grow"></div>
+          <button class="button primary" id="new-thread"><i data-icon="plus"></i>New thread</button>
+        </div>
+        <div id="threads"><p class="empty">Loading discussions…</p></div>
+      </section>
+    </div>
+  </div>
+</main>
+<dialog id="about-dialog" aria-labelledby="about-title">
+  <div class="dialog-head">
+    <h2 id="about-title"><img src="/static/mark.svg" alt="">What is Onefold?</h2>
+    <button class="icon-button close" aria-label="Close"><i data-icon="x"></i></button>
+  </div>
+  <div class="about-body">
+    <p>Onefold is an open research lab. A maintainer gives an AI agent a goal and a computer to work on. The agent runs experiments, records what happened and asks for help when it gets stuck.</p>
+    <p>Our first project is <strong>MUB</strong>, the Most Useful Benchmark. We’re testing how the agent works before it starts designing the benchmark.</p>
+    <p>You can follow each step in Activity, read the project files and suggest a test in Discussions.</p>
+    <a class="button" href="https://github.com/jeshwanth-A/onefold" target="_blank" rel="noopener noreferrer"><i data-icon="github"></i>Read source</a>
+  </div>
+</dialog>
+<dialog id="detail" aria-labelledby="detail-title">
+  <div class="dialog-head">
+    <h2 id="detail-title">Activity</h2>
+    <div class="grow"></div>
+    <button id="raw" class="button" hidden>Raw</button>
+    <button id="copy" class="button"><i data-icon="copy"></i>Copy</button>
+    <button class="icon-button close" aria-label="Close"><i data-icon="x"></i></button>
+  </div>
+  <div class="detail-info"></div>
+  <pre class="detail-content scroll"></pre>
+</dialog>
+<dialog id="discussion" aria-labelledby="discussion-title">
+  <div class="dialog-head">
+    <h2 id="discussion-title">Discussion</h2>
+    <button class="icon-button close" aria-label="Close"><i data-icon="x"></i></button>
+  </div>
+  <div id="thread" class="scroll"></div>
+  <form id="composer">
+    <div class="reply-heading" hidden>
+      <span></span>
+      <button type="button" class="icon-button" id="cancel-target" aria-label="Reply to original post"><i data-icon="x"></i></button>
+    </div>
+    <label class="input-name">Name<input id="name" name="name" required maxlength="32" autocomplete="nickname" placeholder="Your display name"></label>
+    <label class="sr-only" for="message">Message</label>
+    <textarea id="message" rows="4" required maxlength="4000" placeholder="Start a discussion…"></textarea>
+    <div class="form-actions">
+      <span id="form-error" role="alert"></span>
+      <button class="button primary" id="send">Post thread</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

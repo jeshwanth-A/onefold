@@ -62,25 +62,30 @@ def talky():
 """
     discussions_format = f""" 
     id bigserial primary key,
-    path text not null unique, 
+    parent_id bigint, 
     user_name text not null,
     message text not null, 
     created_at timestamptz not null default now(), 
     likes integer not null DEFAULT 0 CHECK (likes >= 0)
+"""
+    handoff_format = f"""
+    id BIGSERIAL PRIMARY KEY,
+    content TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 """
     types_of_messages = """
 To run a shell command, reply like this: {"type": "command", "command": "whoami"}
 carry activity or read activity,reply like this: {"type": "memory","command": "postgresql command","flag":"true or false"}
 flag true if if you wanna append that to your context and false if you wanna replace basically you can control your memory and you have glance.md so you can manage carry in activity and set command to that i guess.
 Or even simpler you can do this too, reply like this : {"type": "set_memory", "text":"replace memory with this"} 
-To handoff, reply like this: {"type":"handoff","task":"enter task here"}
-Discussions you can basically do commands on it i.e read at any time and reply ofc use user_name 'agent' for your reply, reply like this: {"type": "discussions","command": "postgresql command"}  
-To stop basically,reply like this: {"type":stop}
+To handoff, reply like this: {"type":"handoff","task":"enter task here"}. this is how we talk you run seperately so i just add my queries to activity not memory so you can reply to me in handoff only and you can read mine through activity ofc will be by maintainer i think you understood.
+Discussions you can basically do commands on it i.e read at any time and reply ofc use user_name 'agent' for your reply, reply like this: {"type": "discussions","command": "postgresql command"} new thread = parent_id = NULL, reply = parent_id = target id  (and include RETURNING on writes since fetch() calls .fetchall()).  
+To stop basically,reply like this: {"type":"stop"}
 """
     sys_prompt = f"""
 Hi so you are agent working on a onefold project. very important - this is a demo run ofc you can see code yourself but i am trying to do a demo so try to do for like 5 min kind of thing test all shit to make sure everything good just like hey i am capable shit don't do project one it's fine - 
 This is in demo so onefold.services won't be available right now and it's testing now.  
-But you can see yor code in VM given to you at ~/onefold for more clarity which is to mostly for you to read to understand yourself honestly and I am running a version of it in backend seperately not that it's for you to read obv. * Handoff is when you need maintainer to do something you cannot or should not do yourself.** 
+But you can see yor code in VM given to you at ~/onefold for more clarity which is to mostly for you to read to understand yourself honestly and I am running a version of it in backend seperately not that it's for you to read obv. * Handoff is when you need maintainer to do something you cannot or should not do yourself.**it's format is {handoff_format} 
 Ok so what is onefold ? basically it is an autonomous project where you pursue to the Goal this is early but how it works is there are offerings, discussions, handoff's i.e people give resources to do you can ask, people do discussions you can join or read, if you can't do a task you can give to maintainer but this is early version so I am testing you out and things available will be in type of messages you give ofc.
 Ok Goal is build the most useful benchmark. Your project will be at ~/mub
 On every fresh startup, read ~/mub/glance.md to recover your continuity. This is your self-maintained memory file. You are responsible for keeping it current, deciding what belongs in it, and retrieving additional history from the activity database whennecessary. Check for relevant activity since your last update in case execution was interrupted.

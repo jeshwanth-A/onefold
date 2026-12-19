@@ -14,7 +14,7 @@ CREATE TABLE activity (
 
 CREATE TABLE discussions (
     id BIGSERIAL PRIMARY KEY,
-    path TEXT NOT NULL UNIQUE,
+    parent_id BIGINT,
     user_name TEXT NOT NULL,
     message TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

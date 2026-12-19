@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Project file · Onefold Demo</title>
+  <link rel="icon" href="/static/mark.svg">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/file.js"></script>
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-content wrap">
+      <a href="/mub" class="brand"><img src="/static/mark.svg" alt="">Onefold</a>
+      <span class="slash">/</span><a href="/mub#files" class="subtle">MUB files</a>
+      <span class="grow"></span><button class="button" id="refresh"><i data-icon="refresh"></i>Reload</button>
+    </div>
+  </header>
+  <main class="panel reader">
+    <div class="panel-head">
+      <h1 id="path"></h1><div class="grow"></div>
+      <button id="mode" class="button" hidden>Source</button>
+      <button id="copy" class="button" hidden><i data-icon="copy"></i>Copy</button>
+    </div>
+    <article id="reader" class="reading">Opening file…</article>
+    <pre id="source" class="file-text" hidden></pre>
+  </main>
+</body>
+</html>
