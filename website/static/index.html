@@ -34,6 +34,7 @@
       </div>
     </div>
     <div class="rule"></div>
+    <button id="open-convo" class="subtle" aria-label="Conversation" aria-expanded="false" aria-controls="convo-drawer"><i data-icon="convo"></i><span>Conversation</span></button>
     <button id="open-inbox" class="subtle" aria-label="Inbox" aria-haspopup="dialog"><i data-icon="mail"></i><span>Inbox</span></button>
     <button id="about" class="subtle"><i data-icon="info"></i><span>What is Onefold?</span></button>
     <a class="button github" href="https://github.com/jeshwanth-A/onefold" target="_blank" rel="noopener noreferrer" aria-label="Read source on GitHub">
@@ -63,7 +64,6 @@
           <button data-source="" aria-pressed="true">All</button>
           <button data-source="agent" aria-pressed="false">Agent</button>
           <button data-source="onefold" aria-pressed="false">Onefold</button>
-          <button data-source="maintainer" aria-pressed="false">Maintainer</button>
           <button data-source="handoff" aria-pressed="false">Handoffs</button>
         </div>
         <div id="search" hidden>
@@ -108,6 +108,18 @@
             <button class="button" id="edit-offer">Make another offer</button>
             <button class="button primary" id="offer-inbox">Open inbox</button>
           </div>
+        </div>
+      </section>
+      <section id="contributors" class="panel" aria-labelledby="contributors-title">
+        <div class="panel-head">
+          <h2 id="contributors-title"><i data-icon="users"></i>Contributors <span class="count" id="contributor-count" hidden></span></h2>
+        </div>
+        <p id="contributor-error" role="status" hidden>Couldn’t refresh contributors. Retrying…</p>
+        <div id="contributor-list" class="scroll">
+          <table aria-labelledby="contributors-title">
+            <thead><tr><th scope="col">User</th><th scope="col">Offering</th><th scope="col">Contribution</th></tr></thead>
+            <tbody id="contributor-rows"><tr><td class="empty" colspan="3">Loading contributors…</td></tr></tbody>
+          </table>
         </div>
       </section>
       <section id="files" class="panel">
@@ -193,6 +205,18 @@
     </div>
   </form>
 </dialog>
+<div id="convo-backdrop" class="drawer-backdrop" hidden></div>
+<aside id="convo-drawer" class="drawer" aria-labelledby="convo-title" aria-hidden="true">
+  <div class="dialog-head">
+    <h2 id="convo-title"><i data-icon="convo"></i>Maintainer conversation <span class="count" id="convo-count" hidden></span></h2>
+    <button class="icon-button close" aria-label="Close conversation"><i data-icon="x"></i></button>
+  </div>
+  <p class="drawer-note">Public chat between the maintainer and the agent.</p>
+  <p id="convo-error" role="status" hidden>Couldn’t refresh conversation. Retrying…</p>
+  <div id="convo-log" class="scroll convo-feed" role="log" aria-label="Maintainer conversation">
+    <p class="empty">Loading conversation…</p>
+  </div>
+</aside>
 <div id="toast" role="status" hidden></div>
 </body>
 </html>

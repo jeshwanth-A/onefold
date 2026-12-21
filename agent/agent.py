@@ -24,6 +24,41 @@ def fetch(command:str):
     except psycopg.Error as e :
             return f"SQL Error: {e}"
 
+def save_to_handoff(author:str,message:str):
+    with psycopg.connect(os.environ["DATABASE_URL"]) as conn : 
+        conn.execute(
+            "insert into handoff (author,content) values (%s,%s)",
+            (author,message)
+        )
+
+def save_to_maintainer(author:str,message:str):
+    with psycopg.connect(os.environ["DATABASE_URL"]) as conn : 
+        conn.execute(
+            "insert into maintainer (author,content) values (%s,%s)",
+            (author,message)
+        )
+
+def sync_onefold():
+    repo = "https://github.com/jeshwanth-A/onefold.git"
+    key = Path.home() / ".ssh" / "testonefold_ed25519"
+    username = "onefold"
+    port = "2222"
+    address = "127.0.0.1"
+    command = """
+    cd ~/onefold &&
+    test -d .git &&
+    git fetch -q origin main &&
+    git reset --hard -q FETCH_HEAD &&
+    git clean -fdqx &&
+    git rev-parse --short HEAD
+"""
+    response = subprocess.run([
+        "ssh","-i",str(key),"-p",port, f"{username}@{address}", command], 
+        capture_output = True, text = True,check = True)
+    commit = response.stdout.strip()
+    record("onefold",f"Git {commit} synced to VM")
+    print(f"\ngit done")
+
 def vming(command : str ):
     username = "onefold"
     port = "2222"
@@ -58,6 +93,12 @@ def talky():
     content text not null,
     created_at timestamptz not null default now()
     
+    table : maintainer
+    id BIGSERIAL PRIMARY KEY,
+    author TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+
     table : discussions    
     id bigserial primary key,
     parent_id bigint, 
@@ -68,6 +109,7 @@ def talky():
 
     table : handoff 
     id BIGSERIAL PRIMARY KEY,
+    author TEXT NOT NULL,
     content TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 
@@ -75,30 +117,42 @@ def talky():
     id BIGSERIAL PRIMARY KEY,
     name TEXT NOT NULL,
     reason TEXT NOT NULL,
+    received TEXT NOT NULL,
+    needed TEXT NOT NULL,
     status TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()   
+
+    table : contributions
+    id BIGSERIAL PRIMARY KEY,
+	offerings_id BIGINT NOT NULL REFERENCES offerings(id),
+	user_name TEXT NOT NULL,
+	content TEXT NOT NULL,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 """
     types_of_messages = """
 To run a shell command to VM, reply like this: {"type": "command", "command": "whoami"}
-Carry activity or Read Activity,reply like this: {"type": "memory","command": "postgresql command","flag":"true or false"}
+To talk to me, reply like this:{"type": "respond", "message":"enter here"}
+*this is useful to discuss offers and others if important this is where we talk its maintainer table ofc and contributions table will help you edit offerings ofc.  
+Carry activity or Read "Read DB (activity, maintainer, handoff)",reply like this: {"type": "memory","command": "postgresql command","flag":"true or false"}
 *flag true if if you wanna append that to your context and false if you wanna replace.
 For even simplicity, reply like this : {"type": "set_memory", "text":"replace memory with this"} 
-To handoff, reply like this: {"type":"handoff","command":"postgresql command"}. 
-*So me maintainer I just add to Activity as Maintainer you can only talk to me to Handoff this is how we talk as I don't add to memory you can get mine at Activity table ofc.
+To handoff, reply like this: {"type":"handoff","message":"enter handoff"}. 
+*your handoffs go to handoff table ofc.
 Discussions Read or Reply, reply like this: {"type": "discussions","command": "postgresql command"} 
 *also new thread = parent_id = NULL, reply = parent_id = target id 
 Offerings how they work is, reply like this: {"type": "offerings","command": "postgresql command"} 
-*basically you ask offerings in db table ok then I am planning to keep Ui such that people through website can select and offer and me through message finalise and will update you through Maintainer in activity ofc. 
+*basically you ask offerings in offerings table ok then I am planning to keep Ui such that people through website can select and offer and me through message finalise and will update you in maintainer table ofc. 
 *and include RETURNING on writes since fetch() calls .fetchall()
 And finally to ever stop,reply like this: {"type":"stop"}
 """
 
     identity = f"""
     You are agent working on part of Onefold. 
-You are meant to work on useful projects autonomous in onefold.services that people can give offerings you can request, discussions you can read and join, handoff's when you cannot or should not do yourself( by Maintainer ) etc.
+You are meant to work on useful projects autonomous in onefold.services that people can give offerings you can request, discussions you can read and join, handoff's when you cannot or should not do yourself( by handler ) etc.
 I put it vague above you can see your source code at ~/onefold which you can read for clarity.
 DB is basically where all work is stored it's format is {db_format}
 You are meant to take decisions so take have liberty all yours.
+Remember that I don't message to your memory directly I add to maintainer so you can fetch there and respond.
 """
     objective = f"""
     Current project is {project}, You work at {project_location}
@@ -143,10 +197,21 @@ Check for relevant activity since your last update in case execution was interru
                 mem = f"execute {execute}" 
         elif response["type"] == "set_memory":
             mem = response["text"]
-        elif response["type"] in ("discussions", "offerings", "handoff"):
+        elif response["type"] == "handoff":
+            save_to_handoff("agent",str(response["message"]))
+        elif response["type"] in ("discussions", "offerings"):
             execute = fetch(response["command"])
             record("onefold",str(execute))
             mem += f"execute {execute}"
+        elif response["type"] == "respond":
+            save_to_maintainer("agent",str(response["message"]))
         elif response["type"] == "stop":
             break
-talky()
+
+if __name__ == "__main__": 
+    a = input("\n0-start_agent\n1-sync_onefold\nenter: ")
+    if a == "1" : 
+        sync_onefold()
+    elif a == "0" : 
+        print("started agent")
+        talky()

@@ -1,3 +1,4 @@
-requests>=2.31,<3
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
 psycopg[binary]>=3.1,<4
 python-dotenv>=1,<2

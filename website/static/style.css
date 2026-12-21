@@ -79,10 +79,10 @@ svg, .icon {flex-shrink: 0; width: 1.125rem; height: 1.125rem; display: block}
 h1 {font-size:3.55rem; letter-spacing:-.06em; font-weight:640; line-height:1.08}
 .project p {font-size:1.23rem; letter-spacing:-.026em; color:#babbc2; font-weight:420}
 .demo {padding:.24rem .56rem; border-radius:.41rem; font-size:.875rem; font-weight:550; color:#ff9a62; border:1px solid #6b422d; background:#34241d}
-.board {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:auto auto auto 1fr; gap:var(--gap); align-items:start; padding: 1.75rem 0 4rem}
+.board {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:auto auto auto auto 1fr; gap:var(--gap); align-items:start; padding: 1.75rem 0 4rem}
 .panel {background:var(--surface); border: 1px solid var(--line); border-radius:.94rem; min-width:0; overflow:clip}
-#activity, #files, #offerings {grid-column:1}
-#discussions {grid-column:2; grid-row:1/5}
+#activity, #files, #offerings, #contributors {grid-column:1}
+#discussions {grid-column:2; grid-row:1/6}
 .panel-head, .dialog-head {padding:0 var(--pad); min-height:4.55rem; display:flex; align-items:center; gap:.85rem; border-bottom:1px solid var(--line)}
 h2 {display:flex; align-items:center; gap:.7rem; font-size:1.26rem; font-weight:600; line-height:1.32; letter-spacing:-.04em}
 h2 svg, h2 img {color:var(--accent); width:1.4rem; height:1.4rem}
@@ -107,7 +107,7 @@ h2 svg, h2 img {color:var(--accent); width:1.4rem; height:1.4rem}
 .identity.agent {color:#ff9d66; background:#422b22}
 .identity.onefold {color:#8fdec9; background:#203934}
 .identity.maintainer {color:#b6a6ff; background:#35304d}
-.identity.handoff {color:#f6c062; background:#413321}
+.identity.handoff, .identity.handler {color:#f6c062; background:#413321}
 .identity svg {width:1.12rem; height:1.12rem}
 .identity img {width:1.3rem}
 .entry-body {flex:1; min-width:0}
@@ -127,23 +127,28 @@ code {font-size:.88em; color:#dcdee6; background:#26272c; border:1px solid #393b
 .more:hover, .file-row:hover {background:var(--raised)}
 .expanded .activity-scroll {max-height:calc(100dvh - var(--nav) - 9rem)}
 .board:has(.expanded) #activity {grid-column:1/-1; grid-row:1}
-.board:has(.expanded) #discussions {grid-row:2/5}
+.board:has(.expanded) #discussions {grid-row:2/6}
 .folder-path {color:var(--muted); font-size:.875rem}
 #file-list {max-height:17.5rem}
-#files .panel-head, #offerings .panel-head {min-height:4rem}
+#files .panel-head, #offerings .panel-head, #contributors .panel-head {min-height:4rem}
 #files .panel-head {border-bottom:none}
 #offering-list {max-height:22rem}
-#offerings table {width:100%; border-spacing:0; table-layout:fixed; text-align:left; font-size:.92rem; line-height:1.5}
-#offerings :is(th, td) {padding:.92rem .55rem; vertical-align:top; overflow-wrap:anywhere}
-#offerings tr > :first-child {padding-left:var(--pad)}
-#offerings tr > :last-child {padding-right:var(--pad)}
-#offerings thead th {position:sticky; top:0; background:#1e1f22; padding-block:.6rem; font-size:.825rem; color:var(--muted); font-weight:500}
+#contributor-list {max-height:20rem}
+#offerings table, #contributors table {width:100%; border-spacing:0; table-layout:fixed; text-align:left; font-size:.92rem; line-height:1.5}
+#offerings :is(th, td), #contributors :is(th, td) {padding:.92rem .55rem; vertical-align:top; overflow-wrap:anywhere}
+#offerings tr > :first-child, #contributors tr > :first-child {padding-left:var(--pad)}
+#offerings tr > :last-child, #contributors tr > :last-child {padding-right:var(--pad)}
+#offerings thead th, #contributors thead th {position:sticky; top:0; background:#1e1f22; padding-block:.6rem; font-size:.825rem; color:var(--muted); font-weight:500}
 #offerings thead th:first-child {width:30%}
 #offerings thead th:last-child {width:clamp(7rem,24%,10rem)}
-#offerings tbody th {font-weight:570; letter-spacing:-.015em}
-#offerings td {color:var(--body); white-space:pre-wrap}
-#offerings tbody tr + tr > * {border-top:1px solid var(--line-soft)}
-#offerings td.empty {padding-block:1.35rem; color:var(--muted)}
+#contributors thead th:first-child {width:26%}
+#contributors thead th:nth-child(2) {width:26%}
+#offerings tbody th, #contributors tbody th {font-weight:570; letter-spacing:-.015em}
+#offerings td, #contributors td {color:var(--body); white-space:pre-wrap}
+#offerings tbody tr + tr > *, #contributors tbody tr + tr > * {border-top:1px solid var(--line-soft)}
+#offerings td.empty, #contributors td.empty {padding-block:1.35rem; color:var(--muted)}
+.contrib-user span {display:block}
+.contrib-user time {display:block; margin-top:.18rem; font-size:.78rem; font-weight:420; color:var(--dim)}
 .offering-status {display:inline-block; max-width:100%; padding:.1rem .5rem; border-radius:.42rem; background:#2c2e33; color:#d0d2d8; font-size:.8rem; font-weight:525}
 .offering-status::first-letter {text-transform:uppercase}
 .offering-status:is([data-status=open],[data-status=requested]) {color:#ffb388; background:#3b291f}
@@ -161,8 +166,8 @@ code {font-size:.88em; color:#dcdee6; background:#26272c; border:1px solid #393b
 #offerings .form-actions button {flex-shrink:0}
 #offer-confirmation .form-actions {flex-wrap:wrap; gap:.5rem}
 #offer-confirmation p {color:var(--body); line-height:1.5}
-#offer-error, #offering-error {font-size:.9rem; color:#ffad8a}
-#offering-error {padding:.85rem var(--pad)}
+#offer-error, #offering-error, #contributor-error, #convo-error {font-size:.9rem; color:#ffad8a}
+#offering-error, #contributor-error, #convo-error {padding:.85rem var(--pad)}
 .file-row {display:flex; padding:.96rem var(--pad); gap:.75rem; align-items:center; color:var(--muted); font-size:.9rem}
 .file-row span:first-of-type {flex:1; word-break:break-word; color:var(--body); font-size:1rem}
 .file-row svg:last-child {width:1rem; height:1rem}
@@ -257,8 +262,8 @@ textarea {width:100%; min-height:4rem; resize:vertical; max-height:24vh}
 .reading > :last-child {margin-bottom:0}
 
 @media (max-width:1160px) {
-  #open-inbox span {display:none}
-  #open-inbox svg {width:1.3rem; height:1.3rem}
+  #open-inbox span, #open-convo span {display:none}
+  #open-inbox svg, #open-convo svg {width:1.3rem; height:1.3rem}
   :root {--gap:1rem; --pad:1.18rem}
   .wrap {width:94%}
   .filters {gap:0; justify-content:space-between}
@@ -292,7 +297,7 @@ textarea {width:100%; min-height:4rem; resize:vertical; max-height:24vh}
   h1 {font-size:2.55rem}
   h2 {font-size:1.1rem; gap:.52rem}
   h2 svg {width:1.25rem; height:1.25rem}
-  .panel-head, #files .panel-head, #offerings .panel-head {min-height:3.8rem; gap:.4rem}
+  .panel-head, #files .panel-head, #offerings .panel-head, #contributors .panel-head {min-height:3.8rem; gap:.4rem}
   .demo, .soon {font-size:.79rem}
   .project-line {gap:.7rem}
   .board {padding:1rem 0 2rem}
@@ -335,16 +340,39 @@ textarea {width:100%; min-height:4rem; resize:vertical; max-height:24vh}
   .actions button {font-size:.84rem}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-#activity, #files, #offerings {scroll-margin-top:calc(var(--nav) + 1rem)}
+#activity, #files, #offerings, #contributors {scroll-margin-top:calc(var(--nav) + 1rem)}
+#open-convo[aria-expanded=true] {color:var(--accent)}
+.log.convo-mode, .convo-feed {display:flex; flex-direction:column; gap:.75rem; padding:1.15rem var(--pad)}
+.log.convo-mode:has(.empty), .convo-feed:has(.empty) {padding:0}
+.convo-msg {display:block; width:fit-content; max-width:88%; text-align:left; background:var(--raised); border:1px solid #303135; border-radius:.85rem .85rem .85rem .22rem; padding:.75rem .95rem}
+button.convo-msg:hover {border-color:#4b4d54; background:#27282d}
+.convo-msg.maintainer {margin-left:auto; background:#28233a; border-color:#413860; border-radius:.85rem .85rem .22rem .85rem}
+.convo-msg.handler {margin-left:auto; background:#2f2619; border-color:#534227; border-radius:.85rem .85rem .22rem .85rem}
+.convo-msg.agent {background:#2a201b; border-color:#4a3327}
+.convo-head {display:flex; align-items:baseline; flex-wrap:wrap; gap:.25rem .7rem; margin-bottom:.32rem}
+.convo-author {font-size:.8rem; font-weight:600; color:var(--body)}
+.convo-msg.agent .convo-author {color:#ffb083}
+.convo-msg.maintainer .convo-author {color:#c5b7ff}
+.convo-msg.handler .convo-author {color:#f6c062}
+.convo-head time {font-size:.75rem; color:var(--dim)}
+.convo-text {display:block; font-size:.94rem; line-height:1.52; color:var(--body); white-space:pre-wrap; overflow-wrap:anywhere}
+.drawer-backdrop {position:fixed; inset:0; z-index:25; background:#060708b3; backdrop-filter:blur(3px); opacity:0; transition:opacity .22s ease}
+.drawer-backdrop.open {opacity:1}
+.drawer {position:fixed; top:0; right:0; bottom:0; z-index:30; width:min(100vw,29rem); max-height:100dvh; display:flex; flex-direction:column; background:var(--surface); border-left:1px solid #3c3e44; box-shadow:-1.2rem 0 4rem #0008; transform:translateX(100%); visibility:hidden; transition:transform .24s cubic-bezier(.22,1,.36,1), visibility 0s linear .24s}
+.drawer.open {transform:translateX(0); visibility:visible; transition:transform .24s cubic-bezier(.22,1,.36,1), visibility 0s linear 0s}
+.drawer .dialog-head h2 {font-size:1.12rem; min-width:0}
+.drawer-note {padding:.7rem var(--pad); font-size:.83rem; line-height:1.45; color:var(--muted); border-bottom:1px solid var(--line-soft); background:#16171a; flex-shrink:0}
+#convo-log {flex:1; min-height:0; background:var(--page); overscroll-behavior:contain}
+body:has(.drawer.open) {overflow:hidden}
 #activity .panel-head {gap:.25rem}
 #find[aria-expanded=true] {color:var(--accent)}
 #search {display:flex; gap:.6rem; align-items:center; padding:.8rem var(--pad) 0}
 #search input {font-size:.94rem}
 .log-item .snippet.sql {-webkit-line-clamp:2}
 @media (max-width:490px) {
-  #offerings table {font-size:.855rem}
+  #offerings table, #contributors table {font-size:.855rem}
   #offerings thead th:last-child {width:5.8rem}
-  #offerings :is(th, td) {padding-inline:.32rem}
+  #offerings :is(th, td), #contributors :is(th, td) {padding-inline:.32rem}
   .offering-status {padding-inline:.35rem; font-size:.76rem}
   #detail .dialog-head {gap:.4rem}
   #detail-title {font-size:1rem}

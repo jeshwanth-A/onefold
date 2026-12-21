@@ -1,6 +1,8 @@
 import {$, make, icon, request, copyButton} from './ui.js';
 import {showDiscussions} from './discussions.js';
 import {loadOfferings} from './offerings.js';
+import {loadConvo} from './convo.js';
+import {loadContributors} from './contributors.js';
 
 const POLL_INTERVAL_MS = 5000;
 let author = '', search = '', limit = 50, previousLog;
@@ -39,7 +41,7 @@ document.querySelectorAll('dialog').forEach(dialog => {
 });
 $('#about').onclick = () => $('#about-dialog').showModal();
 
-const names = {agent:'Agent', onefold:'Onefold', maintainer:'Maintainer', handoff:'Handoff'};
+const names = {agent:'Agent', onefold:'Onefold', handler:'Handler', handoff:'Handoff'};
 const types = {
   command:'Command', memory:'Memory', set_memory:'Memory', handoff:'Handoff',
   discussions:'Discussion', offerings:'Offering', result:'Query result', error:'Error'
@@ -98,13 +100,15 @@ function localTime(value) {
 }
 function logEntry(row, event) {
   const button = make('button','log-item');
-  button.dataset.key = row.author + '-' + row.id;
+  button.dataset.key = (row.source || 'activity') + '-' + row.id;
   button.title = 'Open activity details';
-  const badge = make('span','identity ' + (Object.hasOwn(names,row.author) ? row.author : 'maintainer'));
-  badge.append(icon(Object.hasOwn(names,row.author) ? row.author : 'maintainer'));
+  const role = Object.hasOwn(names, row.author) ? row.author : 'onefold';
+  const badge = make('span','identity ' + role);
+  badge.append(icon(role));
   const body = make('span','entry-body');
   const header = make('span','entry-head');
-  const kind = event.type === 'output' ? (event.code === '0' ? 'Output' : 'Exit ' + event.code) : types[event.type];
+  const kind = row.source === 'handoff' ? 'Handoff' :
+    event.type === 'output' ? (event.code === '0' ? 'Output' : 'Exit ' + event.code) : types[event.type];
   header.append(make('span','author',names[row.author] || row.author));
   if (typeof kind === 'string') header.append(make('span','kind',kind));
   header.append(make('span','grow'),localTime(row.created_at));
@@ -112,7 +116,7 @@ function logEntry(row, event) {
   const git = row.content.match(/^Git ([a-f0-9]+) synced to VM$/i);
   if (git) text.append('Git ',make('code','',git[1]),' synced to VM');
   else {
-    text.textContent = event.command || event.text || event.task || (event.type === 'stop' ? 'Run stopped.' : row.content);
+    text.textContent = event.command || event.text || event.message || event.task || (event.type === 'stop' ? 'Run stopped.' : row.content);
     if (event.command || ['output','result'].includes(event.type)) text.classList.add('snippet');
     if (event.command && event.type !== 'command') text.classList.add('sql');
   }
@@ -121,10 +125,26 @@ function logEntry(row, event) {
   button.onclick = () => showDetails(row);
   return button;
 }
+function handoffEntry(row) {
+  const role = (row.author || '').trim().toLowerCase();
+  const variant = role === 'handler' ? 'handler' : role === 'agent' ? 'agent' : 'other';
+  const card = make('button', 'convo-msg ' + variant);
+  card.type = 'button';
+  card.dataset.key = 'handoff-' + row.id;
+  card.title = 'Open handoff details';
+  const head = make('span', 'convo-head');
+  const authorLabel = names[role] || row.author || 'Unknown';
+  const time = localTime(row.created_at);
+  time.textContent = '#' + row.id + ' · ' + time.textContent;
+  head.append(make('span', 'convo-author', authorLabel), time);
+  card.append(head, make('span', 'convo-text', row.content || ''));
+  card.onclick = () => showDetails(row);
+  return card;
+}
 let detailVersion = 0;
 async function showDetails(row) {
   const version = ++detailVersion;
-  const title = names[row.author] || row.author;
+  const title = (names[row.author] || row.author) + (row.source === 'handoff' ? ' · Handoff' : '');
   $('#detail-title').textContent = title + ' #' + row.id;
   $('.detail-info').textContent = new Date(row.created_at).toLocaleString();
   const body = $('.detail-content');
@@ -134,7 +154,7 @@ async function showDetails(row) {
   $('#detail').showModal();
   try {
     if (row.clipped) {
-      const query = row.author === 'handoff' ? '?handoff=true' : '';
+      const query = row.source === 'handoff' ? '?handoff=true' : '';
       row = (await request('/api/activity/' + row.id + query)).value;
     }
     if (version !== detailVersion) return;
@@ -162,25 +182,39 @@ copyButton($('#copy'), () => $('.detail-content').textContent);
 function renderLog(data) {
   const key = JSON.stringify([data.activity,author,data.more]);
   if (key === previousLog) return;
-  previousLog = key;
+  const isConvo = author === 'handoff';
   const list = $('#log'), scroll = $('.activity-scroll');
-  const anchor = scroll.scrollTop > 12 ? [...list.children].find(el => el.getBoundingClientRect().bottom > scroll.getBoundingClientRect().top) : null;
+  const wasConvo = list.classList.contains('convo-mode');
+  const wasFirst = previousLog === null;
+  const stickBottom = isConvo && (wasFirst || !wasConvo || scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 48);
+  previousLog = key;
+  list.classList.toggle('convo-mode', isConvo);
+
+  const anchor = !isConvo && scroll.scrollTop > 12 ? [...list.children].find(el => el.getBoundingClientRect().bottom > scroll.getBoundingClientRect().top) : null;
   const oldTop = anchor?.getBoundingClientRect().top;
   const oldFocus = document.activeElement?.dataset.key;
   const rows = [];
-  const handoffs = data.activity.filter(row => row.author === 'handoff');
-  for (const row of data.activity) {
-    const event = parseEvent(row);
-    // The agent logs the JSON request just before writing the actual handoff.
-    if (event.type === 'handoff' && handoffs.some(h => h.content === event.task &&
-        Math.abs(Date.parse(h.created_at)-Date.parse(row.created_at)) < 15000)) continue;
-    rows.push(logEntry(row,event));
+  if (isConvo) {
+    const ordered = [...data.activity].sort((a,b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
+    for (const row of ordered) rows.push(handoffEntry(row));
+  } else {
+    const handoffs = data.activity.filter(row => row.source === 'handoff');
+    for (const row of data.activity) {
+      const event = parseEvent(row);
+      // The agent logs the JSON request just before writing the actual handoff.
+      if (event.type === 'handoff' && handoffs.some(h => h.content === (event.message || event.task) &&
+          Math.abs(Date.parse(h.created_at)-Date.parse(row.created_at)) < 15000)) continue;
+      rows.push(logEntry(row,event));
+    }
   }
-  const message = search ? 'No matching activity.' : author === 'handoff' ? 'No handoffs yet.' :
+  const message = search ? 'No matching activity.' : isConvo ? 'No handoffs yet.' :
     author ? 'No activity from ' + names[author] + ' yet.' : 'No activity yet.';
   list.replaceChildren(...(rows.length ? rows : [make('p','empty',message)]));
-  const match = anchor && rows.find(node => node.dataset.key === anchor.dataset.key);
-  if (match) scroll.scrollTop += match.getBoundingClientRect().top - oldTop;
+  if (stickBottom) scroll.scrollTop = scroll.scrollHeight;
+  else {
+    const match = anchor && rows.find(node => node.dataset.key === anchor.dataset.key);
+    if (match) scroll.scrollTop += match.getBoundingClientRect().top - oldTop;
+  }
   if (oldFocus) rows.find(node => node.dataset.key === oldFocus)?.focus({preventScroll:true});
   $('#more-activity').hidden = !data.more || limit >= 2000;
 }
@@ -260,12 +294,16 @@ async function loadFeed(version) {
     ]);
     if (version !== generation) return;
 
-    const handoffs = handoffsRes.value.map(row => ({...row, author:'handoff'}));
-    let combined = [...activityRes.value, ...handoffs];
+    const activities = activityRes.value.map(row => ({...row, source:'activity'}));
+    const handoffs = handoffsRes.value.map(row => ({...row, source:'handoff'}));
+    let combined = [...activities, ...handoffs];
     combined.sort((a,b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
     if (search) {
       const needle = search.toLowerCase();
-      combined = combined.filter(row => row.content.toLowerCase().includes(needle));
+      combined = combined.filter(row =>
+        row.content.toLowerCase().includes(needle) ||
+        (row.author || '').toLowerCase().includes(needle)
+      );
     }
     const more = activityRes.value.length === limit || handoffsRes.value.length === limit;
 
@@ -292,7 +330,11 @@ async function poll(force = false) {
   if (polling) { queued = true; return; }
   polling = true;
   const start = Date.now();
-  await Promise.all([loadFeed(generation), loadOfferings()]);
+  await Promise.all([
+    loadFeed(generation),
+    loadConvo(),
+    loadOfferings().then(() => loadContributors()),
+  ]);
   polling = false;
   if (queued) {
     queued = false;

@@ -12,6 +12,13 @@ CREATE TABLE activity (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE maintainer (
+    id BIGSERIAL PRIMARY KEY,
+    author TEXT NOT NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE discussions (
     id BIGSERIAL PRIMARY KEY,
     parent_id BIGINT,
@@ -23,6 +30,7 @@ CREATE TABLE discussions (
 
 CREATE TABLE handoff (
     id BIGSERIAL PRIMARY KEY,
+    author TEXT NOT NULL,
     content TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -31,8 +39,18 @@ CREATE TABLE offerings (
     id BIGSERIAL PRIMARY KEY,
     name TEXT NOT NULL,
     reason TEXT NOT NULL,
+    received TEXT NOT NULL,
+    needed TEXT NOT NULL,
     status TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE contributions (
+	id BIGSERIAL PRIMARY KEY,
+	offerings_id BIGINT NOT NULL REFERENCES offerings(id),
+	user_name TEXT NOT NULL,
+	content TEXT NOT NULL,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE offers (

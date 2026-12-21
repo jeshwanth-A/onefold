@@ -81,6 +81,22 @@ def get_handoffs(limit :int = 50):
         """,(limit,)
         ).fetchall()
 
+@app.get("/convo")
+def get_convo(limit :int = 50):
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :  
+        return conn.execute(""" 
+            select * from maintainer order by id desc limit %s
+        """,(limit,)
+        ).fetchall()
+
+@app.get("/contributions")
+def get_contributions(limit :int = 50):
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :  
+        return conn.execute(""" 
+            select * from contributions order by id desc 
+        """
+        ).fetchall()
+
 @app.get("/offerings")
 def get_offerings():
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :  

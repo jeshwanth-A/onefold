@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101113">
+  <title>Onefold · Maintainer</title>
+  <link rel="icon" href="/static/mark.svg">
+  <link rel="preload" href="/static/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/static/mark.svg" alt="">
+      <span>Onefold</span>
+      <span class="slash">/</span>
+      <span class="role">Maintainer</span>
+    </div>
+    <div class="status-bar">
+      <span id="sync-status" class="sync" data-state="idle">
+        <span class="dot"></span>
+        <span id="sync-label">Connecting</span>
+      </span>
+      <button id="refresh" class="icon-btn" type="button" title="Refresh now" aria-label="Refresh now">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="hub">
+    <section class="panel" id="panel-convo" aria-labelledby="title-convo">
+      <div class="panel-head">
+        <h2 id="title-convo"><span class="bar mint"></span>Conversation</h2>
+        <span id="count-convo" class="count">0</span>
+      </div>
+      <div id="list-convo" class="feed" role="log" aria-live="polite">
+        <p class="empty">Loading…</p>
+      </div>
+      <form id="form-convo" class="composer">
+        <textarea id="input-convo" rows="2" placeholder="Message agent…" aria-label="Message agent"></textarea>
+        <div class="composer-foot">
+          <span id="msg-convo" class="feedback" role="status"></span>
+          <button type="submit" class="btn primary">Send</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel" id="panel-handle" aria-labelledby="title-handle">
+      <div class="panel-head">
+        <h2 id="title-handle"><span class="bar gold"></span>Handling</h2>
+        <span id="count-handle" class="count">0</span>
+      </div>
+      <div id="list-handle" class="feed" role="log" aria-live="polite">
+        <p class="empty">Loading…</p>
+      </div>
+      <form id="form-handle" class="composer">
+        <textarea id="input-handle" rows="2" placeholder="Reply to handoff…" aria-label="Reply to handoff"></textarea>
+        <div class="composer-foot">
+          <span id="msg-handle" class="feedback" role="status"></span>
+          <button type="submit" class="btn primary">Send</button>
+        </div>
+      </form>
+    </section>
+
+    <div class="right-col">
+      <section class="panel" id="panel-offers" aria-labelledby="title-offers">
+        <div class="panel-head">
+          <h2 id="title-offers"><span class="bar violet"></span>Offers</h2>
+          <span id="count-offers" class="count">0</span>
+        </div>
+        <div id="list-offers" class="feed">
+          <p class="empty">Loading…</p>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-contrib" aria-labelledby="title-contrib">
+        <div class="panel-head">
+          <h2 id="title-contrib"><span class="bar accent"></span>Contributions</h2>
+        </div>
+        <form id="form-contrib" class="contrib-form">
+          <div class="field-row">
+            <label class="field short">
+              <span>Offering ID</span>
+              <input id="contrib-offering" type="number" min="1" step="1" inputmode="numeric" required placeholder="1">
+            </label>
+            <label class="field">
+              <span>User</span>
+              <input id="contrib-user" type="text" required placeholder="Display name">
+            </label>
+          </div>
+          <label class="field grow-field">
+            <span>Content</span>
+            <textarea id="contrib-content" rows="3" required placeholder="What was received…"></textarea>
+          </label>
+          <div class="composer-foot">
+            <span id="msg-contrib" class="feedback" role="status"></span>
+            <button type="submit" class="btn primary">Save</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

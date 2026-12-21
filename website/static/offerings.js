@@ -9,7 +9,12 @@ const choices = $('#offer-choices');
 const error = $('#offer-error');
 const confirmation = $('#offer-confirmation');
 const body = $('#offering-rows');
+const offeringNames = new Map();
 let snapshot, prefilled = '';
+
+export function offeringName(id) {
+  return offeringNames.get(Number(id)) || ('#' + id);
+}
 
 function prefillName() {
   if (displayName.value !== prefilled) return;
@@ -32,7 +37,9 @@ function showOfferings(rows) {
   const selected = new Set(new FormData(form).getAll('offering'));
   const focused = document.activeElement;
   const items = [], options = [];
+  offeringNames.clear();
   for (const {id, name, reason, status} of rows) {
+    offeringNames.set(Number(id), name);
     const row = make('tr');
     const title = make('th', '', name);
     title.scope = 'row';
