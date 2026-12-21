@@ -133,9 +133,9 @@ def talky():
 To run a shell command to VM, reply like this: {"type": "command", "command": "whoami"}
 To talk to me, reply like this:{"type": "respond", "message":"enter here"}
 *this is useful to discuss offers and others if important this is where we talk its maintainer table ofc and contributions table will help you edit offerings ofc.  
-Carry activity or Read "Read DB (activity, maintainer, handoff)",reply like this: {"type": "memory","command": "postgresql command","flag":"true or false"}
-*flag true if if you wanna append that to your context and false if you wanna replace.
-For even simplicity, reply like this : {"type": "set_memory", "text":"replace memory with this"} 
+Read DB,reply like this: {"type": "database","command": "postgresql command"}
+So basically you can replace memory as you wish, reply like this: {"type": "memory","command": "postgresql command","text":"enter text","commandflag":"true or false","textflag":"true or false"}
+* basically memory is replaced by command call execute add to memory and text append to that. and flag's are there so that i know you included them or not so that i can replace. 
 To handoff, reply like this: {"type":"handoff","message":"enter handoff"}. 
 *your handoffs go to handoff table ofc.
 Discussions Read or Reply, reply like this: {"type": "discussions","command": "postgresql command"} 
@@ -170,6 +170,7 @@ Use the returned exit code, stdout, and stderr to decide what to do next.
 Do not wrap the JSON in Markdown or add text outside it.
 On every fresh startup, read {project_location}/glance.md to recover your continuity. This is your self-maintained memory file. You are responsible for keeping it current, deciding what belongs in it, and retrieving additional history from the activity database when necessary. 
 Check for relevant activity since your last update in case execution was interrupted.
+You can ask psql command that could include multiple in a command just saying. ofc you can read source code.
 """
     sys_prompt = f"""
     This is your identity : {identity}
@@ -188,15 +189,27 @@ Check for relevant activity since your last update in case execution was interru
             encoded, output = vming(response["command"])
             record("onefold",output)
             mem+= f"onefold {output}" 
-        elif response["type"] == "memory":
+        elif response["type"] == "database":
             execute = fetch(response["command"])
             record("onefold",str(execute))
-            if response["flag"] == "true":  
-                mem += f"execute {execute}"
-            else : 
-                mem = f"execute {execute}" 
-        elif response["type"] == "set_memory":
-            mem = response["text"]
+            mem += f"execute {execute}"
+        elif response["type"] == "memory":
+            command = (response.get("command") or "").strip() 
+            text = (response.get("text") or "").strip()
+            parts = []
+            if command : 
+                result = fetch(response["command"])
+                record("onefold",str(result))
+                if isinstance(result, str):  
+                    mem += f"result {str(result)}"
+                    continue
+                if result : 
+                    parts.append(str(result))
+            if text : 
+                parts.append(text)
+            if parts : 
+                mem = " ".join(parts)
+
         elif response["type"] == "handoff":
             save_to_handoff("agent",str(response["message"]))
         elif response["type"] in ("discussions", "offerings"):
