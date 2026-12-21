@@ -1,11 +1,10 @@
 import {$, make, icon, request, copyButton} from './ui.js';
 import {showDiscussions} from './discussions.js';
 import {loadOfferings} from './offerings.js';
-import {loadConvo} from './convo.js';
 import {loadContributors} from './contributors.js';
 
 const POLL_INTERVAL_MS = 5000;
-let author = '', search = '', limit = 50, previousLog;
+let filter = '', search = '', limit = 50, previousLog;
 let generation = 0, polling = false, queued = false, timer;
 let lastSync = null, offline = false;
 
@@ -41,11 +40,12 @@ document.querySelectorAll('dialog').forEach(dialog => {
 });
 $('#about').onclick = () => $('#about-dialog').showModal();
 
-const names = {agent:'Agent', onefold:'Onefold', handler:'Handler', handoff:'Handoff'};
-const types = {
-  command:'Command', memory:'Memory', set_memory:'Memory', handoff:'Handoff',
-  discussions:'Discussion', offerings:'Offering', result:'Query result', error:'Error'
+const names = {agent:'Agent', onefold:'Onefold', handler:'Handler', maintainer:'Maintainer'};
+const chats = {
+  handoff: {path:'/handoffs', label:'Handoff', empty:'No handoffs yet.'},
+  convo: {path:'/convo', label:'Conversation', empty:'No conversation messages yet.'},
 };
+const isModelOutput = row => row.source === 'activity' && row.author === 'agent';
 
 function decodeOutput(text) {
   // The agent logs stdout and stderr as the Python representation of bytes.
@@ -59,7 +59,8 @@ function decodeOutput(text) {
 }
 
 function parseEvent(row) {
-  if (row.author === 'agent') {
+  if (chats[row.source]) return {};
+  if (isModelOutput(row)) {
     try {
       const event = JSON.parse(row.content);
       if (event && typeof event.type === 'string') return event;
@@ -107,31 +108,36 @@ function logEntry(row, event) {
   badge.append(icon(role));
   const body = make('span','entry-body');
   const header = make('span','entry-head');
-  const kind = row.source === 'handoff' ? 'Handoff' :
-    event.type === 'output' ? (event.code === '0' ? 'Output' : 'Exit ' + event.code) : types[event.type];
+  let kind = chats[row.source]?.label;
+  if (isModelOutput(row)) kind = event.type;
+  else if (event.type === 'output') kind = event.code === '0' ? 'Output' : 'Exit ' + event.code;
+  else if (event.type === 'result') kind = 'Query result';
+  else if (event.type === 'error') kind = 'Error';
   header.append(make('span','author',names[row.author] || row.author));
-  if (typeof kind === 'string') header.append(make('span','kind',kind));
+  if (kind) header.append(make('span','kind',kind));
   header.append(make('span','grow'),localTime(row.created_at));
   const text = make('span','entry-text');
   const git = row.content.match(/^Git ([a-f0-9]+) synced to VM$/i);
-  if (git) text.append('Git ',make('code','',git[1]),' synced to VM');
+  if (isModelOutput(row)) {
+    text.textContent = row.content;
+    text.classList.add('snippet');
+  } else if (git) text.append('Git ',make('code','',git[1]),' synced to VM');
   else {
-    text.textContent = event.command || event.text || event.message || event.task || (event.type === 'stop' ? 'Run stopped.' : row.content);
-    if (event.command || ['output','result'].includes(event.type)) text.classList.add('snippet');
-    if (event.command && event.type !== 'command') text.classList.add('sql');
+    text.textContent = event.text || row.content;
+    if (['output','result'].includes(event.type)) text.classList.add('snippet');
   }
   body.append(header, text);
   button.append(badge,body);
   button.onclick = () => showDetails(row);
   return button;
 }
-function handoffEntry(row) {
+function chatEntry(row) {
   const role = (row.author || '').trim().toLowerCase();
-  const variant = role === 'handler' ? 'handler' : role === 'agent' ? 'agent' : 'other';
+  const variant = Object.hasOwn(names, role) ? role : 'other';
   const card = make('button', 'convo-msg ' + variant);
   card.type = 'button';
-  card.dataset.key = 'handoff-' + row.id;
-  card.title = 'Open handoff details';
+  card.dataset.key = row.source + '-' + row.id;
+  card.title = 'Open ' + chats[row.source].label.toLowerCase() + ' details';
   const head = make('span', 'convo-head');
   const authorLabel = names[role] || row.author || 'Unknown';
   const time = localTime(row.created_at);
@@ -144,7 +150,8 @@ function handoffEntry(row) {
 let detailVersion = 0;
 async function showDetails(row) {
   const version = ++detailVersion;
-  const title = (names[row.author] || row.author) + (row.source === 'handoff' ? ' · Handoff' : '');
+  const chat = chats[row.source];
+  const title = (names[row.author] || row.author) + (chat ? ' · ' + chat.label : '');
   $('#detail-title').textContent = title + ' #' + row.id;
   $('.detail-info').textContent = new Date(row.created_at).toLocaleString();
   const body = $('.detail-content');
@@ -170,7 +177,7 @@ async function showDetails(row) {
       body.scrollTop = 0;
     }
     toggle.hidden = readable === row.content;
-    display(false);
+    display(isModelOutput(row));
     $('#copy').disabled = false;
     body.scrollTop = 0;
   } catch (error) {
@@ -180,9 +187,9 @@ async function showDetails(row) {
 copyButton($('#copy'), () => $('.detail-content').textContent);
 
 function renderLog(data) {
-  const key = JSON.stringify([data.activity,author,data.more]);
+  const key = JSON.stringify([data.activity,filter,data.more]);
   if (key === previousLog) return;
-  const isConvo = author === 'handoff';
+  const isConvo = !!chats[filter];
   const list = $('#log'), scroll = $('.activity-scroll');
   const wasConvo = list.classList.contains('convo-mode');
   const wasFirst = previousLog === null;
@@ -196,19 +203,21 @@ function renderLog(data) {
   const rows = [];
   if (isConvo) {
     const ordered = [...data.activity].sort((a,b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
-    for (const row of ordered) rows.push(handoffEntry(row));
+    for (const row of ordered) rows.push(chatEntry(row));
   } else {
-    const handoffs = data.activity.filter(row => row.source === 'handoff');
-    for (const row of data.activity) {
-      const event = parseEvent(row);
-      // The agent logs the JSON request just before writing the actual handoff.
-      if (event.type === 'handoff' && handoffs.some(h => h.content === (event.message || event.task) &&
-          Math.abs(Date.parse(h.created_at)-Date.parse(row.created_at)) < 15000)) continue;
+    const entries = data.activity.map(row => ({row, event:parseEvent(row)}));
+    // In All, keep the original JSON when the agent also saved a plain chat copy.
+    const actions = entries.filter(({event}) => event.type === 'handoff' || event.type === 'respond');
+    for (const {row, event} of entries) {
+      if (chats[row.source] && row.author === 'agent' && actions.some(action =>
+          action.event.type === (row.source === 'handoff' ? 'handoff' : 'respond') &&
+          (action.event.message || action.event.task) === row.content &&
+          Math.abs(Date.parse(action.row.created_at) - Date.parse(row.created_at)) < 15000)) continue;
       rows.push(logEntry(row,event));
     }
   }
-  const message = search ? 'No matching activity.' : isConvo ? 'No handoffs yet.' :
-    author ? 'No activity from ' + names[author] + ' yet.' : 'No activity yet.';
+  const message = search ? 'No matching activity.' : isConvo ? chats[filter].empty :
+    filter ? 'No activity from ' + names[filter] + ' yet.' : 'No activity yet.';
   list.replaceChildren(...(rows.length ? rows : [make('p','empty',message)]));
   if (stickBottom) scroll.scrollTop = scroll.scrollHeight;
   else {
@@ -220,8 +229,8 @@ function renderLog(data) {
 }
 $('.filters').onclick = e => {
   const button = e.target.closest('[data-source]');
-  if (!button || author === button.dataset.source) return;
-  author = button.dataset.source;
+  if (!button || filter === button.dataset.source) return;
+  filter = button.dataset.source;
   for (const tab of $('.filters').children) tab.setAttribute('aria-pressed',tab === button);
   resetLog();
 };
@@ -276,27 +285,31 @@ function status() {
   $('#status').dataset.state = state;
   $('#status-label').textContent = {offline:'Retrying', live:'Live', connecting:'Connecting'}[state];
   $('#sync-state').textContent = 'Refreshing every 5 seconds';
-  $('#sync-time').textContent = offline ? 'Couldn’t reach the database' :
+  $('#sync-time').textContent = offline ? 'Some updates are unavailable' :
     lastSync ? 'Last refresh ' + clock(lastSync) : 'Connecting…';
 }
+async function loadSource(source) {
+  const query = new URLSearchParams({limit});
+  if (source === 'activity' && filter) query.set('author', filter);
+  const path = chats[source]?.path || '/activity';
+  const {value} = await request(path + '?' + query, {cache:'no-store'});
+  return value.map(row => ({...row, source}));
+}
+
 async function loadFeed(version) {
   try {
-    const activityQuery = new URLSearchParams({limit});
-    if (author && author !== 'handoff') activityQuery.set('author', author);
-    const handoffQuery = new URLSearchParams({limit});
-    const fetchActivity = author !== 'handoff';
-    const fetchHandoffs = !author || author === 'handoff';
-
-    const [activityRes, handoffsRes, discussionsRes] = await Promise.all([
-      fetchActivity ? request('/activity?' + activityQuery) : Promise.resolve({value:[]}),
-      fetchHandoffs ? request('/handoffs?' + handoffQuery) : Promise.resolve({value:[]}),
-      request('/discussions'),
+    const sources = !filter ? ['activity', ...Object.keys(chats)] : [chats[filter] ? filter : 'activity'];
+    const [discussions, ...results] = await Promise.allSettled([
+      request('/discussions').then(({value}) => value), ...sources.map(loadSource),
     ]);
     if (version !== generation) return;
 
-    const activities = activityRes.value.map(row => ({...row, source:'activity'}));
-    const handoffs = handoffsRes.value.map(row => ({...row, source:'handoff'}));
-    let combined = [...activities, ...handoffs];
+    // Keep the other feeds usable if one endpoint is temporarily unavailable.
+    if (discussions.status === 'fulfilled') showDiscussions(discussions.value);
+    else if (!lastSync) $('#threads').replaceChildren(make('p','empty','Discussions unavailable.'));
+    const feeds = results.filter(result => result.status === 'fulfilled').map(result => result.value);
+    if (!feeds.length) throw new Error('Activity unavailable.');
+    let combined = feeds.flat();
     combined.sort((a,b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
     if (search) {
       const needle = search.toLowerCase();
@@ -305,21 +318,18 @@ async function loadFeed(version) {
         (row.author || '').toLowerCase().includes(needle)
       );
     }
-    const more = activityRes.value.length === limit || handoffsRes.value.length === limit;
+    const more = combined.length > limit || feeds.some(rows => rows.length === limit);
 
     renderLog({activity: combined.slice(0, limit), more});
-    showDiscussions(discussionsRes.value);
-    lastSync = new Date();
-    offline = false;
-    $('#notice').hidden = true;
-  } catch (error) {
+    offline = feeds.length !== sources.length || discussions.status === 'rejected';
+    if (!offline) lastSync = new Date();
+  } catch {
     if (version !== generation) return;
     offline = true;
-    $('#notice').textContent = 'Couldn’t refresh from the database. Retrying automatically.';
-    $('#notice').hidden = false;
-    if (!lastSync || !previousLog) $('#log').replaceChildren(make('p','empty','Activity unavailable.'));
-    if (!lastSync) $('#threads').replaceChildren(make('p','empty','Discussions unavailable.'));
+    if (!previousLog) $('#log').replaceChildren(make('p','empty','Activity unavailable.'));
   }
+  $('#notice').textContent = offline ? 'Couldn’t refresh all updates. Retrying automatically.' : '';
+  $('#notice').hidden = !offline;
   status();
 }
 
@@ -332,7 +342,6 @@ async function poll(force = false) {
   const start = Date.now();
   await Promise.all([
     loadFeed(generation),
-    loadConvo(),
     loadOfferings().then(() => loadContributors()),
   ]);
   polling = false;

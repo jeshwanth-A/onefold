@@ -1,13 +1,14 @@
 import {$, make, icon, request} from './ui.js';
+import {userSelect} from './user.js';
 
 const dialog = $('#discussion');
 const thread = $('#thread');
 const form = $('#composer');
-const nameInput = $('#name');
 const message = $('#message');
 const send = $('#send');
 let posts = [], byId = new Map(), childrenByParent = new Map(), roots = [], snapshot, current, target, toastTimer;
 const drafts = new Map();
+let activeDraft;
 const pending = new Set();
 const isRoot = post => post.parent_id == null || !byId.has(post.parent_id);
 function flattenReplies(root) {
@@ -27,7 +28,7 @@ function flattenReplies(root) {
   walk(root.id, 1);
   return result;
 }
-const likeKey = post => 'onefold-like-' + post.id + '-' + post.created_at;
+const likeKey = post => 'onefold-like-' + post.id + '-' + post.created_at + '-' + userSelect.value;
 const remember = (key, value) => {
   try { localStorage.setItem(key, value); } catch { /* Storage disabled */ }
 };
@@ -99,13 +100,15 @@ function applyLike(post) {
     button.disabled = pending.has(post.id) || liked;
   }
 }
+userSelect.addEventListener('change', () => roots.forEach(applyLike));
 async function like(post) {
-  if (pending.has(post.id) || saved(likeKey(post)) === '1') return;
+  const key = likeKey(post);
+  if (pending.has(post.id) || saved(key) === '1') return;
   pending.add(post.id);
   applyLike(post);
   try {
     const {value} = await likeComment(post.id);
-    remember(likeKey(post),'1');
+    remember(key,'1');
     post.likes = value.likes;
     document.dispatchEvent(new Event('discussion-saved'));
   } catch (error) {
@@ -193,7 +196,7 @@ function replyTo(post, focus = true) {
   $('.reply-heading').hidden = !post || post.id === current?.id;
   $('.reply-heading span').textContent = post ? 'Replying to ' + post.user_name : '';
   message.placeholder = post ? 'Reply to ' + post.user_name + '…' : 'Start a discussion…';
-  if (focus) (nameInput.value.trim() ? message : nameInput).focus();
+  if (focus) message.focus();
 }
 
 function openThread(post, focus = false) {
@@ -203,20 +206,20 @@ function openThread(post, focus = false) {
   send.textContent = post ? 'Post reply' : 'Post thread';
   send.disabled = false;
   thread.replaceChildren();
-  nameInput.value = saved('onefold-visitor') || '';
-  const draft = drafts.get(post?.id);
+  activeDraft = JSON.stringify([userSelect.value, post?.id]);
+  const draft = drafts.get(activeDraft);
   message.value = draft?.message || '';
   message.rows = post ? 2 : 5;
   if (post) renderThread();
   replyTo(draft?.target || post,false);
   dialog.showModal();
   thread.scrollTop = 0;
-  if (!post || focus) (nameInput.value.trim() ? message : nameInput).focus();
+  if (!post || focus) message.focus();
 }
 
 dialog.addEventListener('close', () => {
-  if (message.value.trim()) drafts.set(current?.id,{target,message:message.value});
-  else drafts.delete(current?.id);
+  if (message.value.trim()) drafts.set(activeDraft,{target,message:message.value});
+  else drafts.delete(activeDraft);
 });
 $('#new-thread').onclick = () => openThread(null);
 $('#cancel-target').onclick = () => replyTo(current);
@@ -226,20 +229,20 @@ message.onkeydown = e => {
 form.onsubmit = async e => {
   e.preventDefault();
   if (send.disabled) return;
-  const user_name = nameInput.value.trim(), text = message.value.trim();
-  if (!user_name || !text) {
-    $('#form-error').textContent = 'Enter a name and message.';
+  const user_name = userSelect.value, text = message.value.trim();
+  if (!text) {
+    $('#form-error').textContent = 'Enter a message.';
     return;
   }
   const original = current;
+  const key = activeDraft;
   $('#form-error').textContent = '';
   send.disabled = true;
   send.textContent = 'Posting…';
   try {
     const {value} = await postComment({user_name, message:text, parent_id:target?.id || null});
-    remember('onefold-visitor',user_name);
-    drafts.delete(original?.id);
-    if (dialog.open && original?.id === current?.id) {
+    drafts.delete(key);
+    if (dialog.open && key === activeDraft) {
       message.value = '';
       if (!original) dialog.close();
       else replyTo(current,false);

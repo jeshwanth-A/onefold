@@ -7,6 +7,7 @@ import os
 import base64
 import psycopg
 from dotenv import load_dotenv
+from psycopg.rows import dict_row
 
 load_dotenv()
 
@@ -19,7 +20,7 @@ def record(author:str, content:str):
 
 def fetch(command:str):
     try : 
-        with psycopg.connect(os.environ["DATABASE_URL"]) as conn : 
+        with psycopg.connect(os.environ["DATABASE_URL"],row_factory=dict_row) as conn : 
             return conn.execute(command).fetchall() 
     except psycopg.Error as e :
             return f"SQL Error: {e}"
@@ -134,14 +135,14 @@ To run a shell command to VM, reply like this: {"type": "command", "command": "w
 To talk to me, reply like this:{"type": "respond", "message":"enter here"}
 *this is useful to discuss offers and others if important this is where we talk its maintainer table ofc and contributions table will help you edit offerings ofc.  
 Read DB,reply like this: {"type": "database","command": "postgresql command"}
-So basically you can replace memory as you wish, reply like this: {"type": "memory","command": "postgresql command","text":"enter text","commandflag":"true or false","textflag":"true or false"}
-* basically memory is replaced by command call execute add to memory and text append to that. and flag's are there so that i know you included them or not so that i can replace. 
+So basically you can replace memory as you wish, reply like this: {"type": "memory","command": "postgresql command","text":"enter text"}
+* basically memory is replaced by command calls execute add to memory and text .  
 To handoff, reply like this: {"type":"handoff","message":"enter handoff"}. 
 *your handoffs go to handoff table ofc.
 Discussions Read or Reply, reply like this: {"type": "discussions","command": "postgresql command"} 
 *also new thread = parent_id = NULL, reply = parent_id = target id 
 Offerings how they work is, reply like this: {"type": "offerings","command": "postgresql command"} 
-*basically you ask offerings in offerings table ok then I am planning to keep Ui such that people through website can select and offer and me through message finalise and will update you in maintainer table ofc. 
+*basically you ask offerings in offerings table ok and general process is people give me offers I finalise and update contributions and we discuss in maintainer about it. 
 *and include RETURNING on writes since fetch() calls .fetchall()
 And finally to ever stop,reply like this: {"type":"stop"}
 """

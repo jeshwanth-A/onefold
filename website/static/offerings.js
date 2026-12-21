@@ -1,31 +1,58 @@
 import {$, make, request} from './ui.js';
-import {openInbox} from './inbox.js';
+import {openInbox, sendToMaintainer} from './inbox.js';
+import {userSelect, maintainer} from './user.js';
 
 const form = $('#offer-form');
-const displayName = $('#offer-name');
 const send = $('button[type=submit]', form);
 const message = $('#offer-message');
 const choices = $('#offer-choices');
 const error = $('#offer-error');
 const confirmation = $('#offer-confirmation');
+const retry = $('#retry-inbox');
+const another = $('#edit-offer');
 const body = $('#offering-rows');
 const offeringNames = new Map();
-let snapshot, prefilled = '';
+const drafts = new Map();
+const receipts = new Map();
+let snapshot, owner = userSelect.value;
 
 export function offeringName(id) {
   return offeringNames.get(Number(id)) || ('#' + id);
 }
 
-function prefillName() {
-  if (displayName.value !== prefilled) return;
-  try {
-    prefilled = localStorage.getItem('onefold-visitor') || '';
-    displayName.value = prefilled;
-  } catch { /* Display names can also be entered manually. */ }
+userSelect.addEventListener('change', () => {
+  drafts.set(owner, {message:message.value, choices:new FormData(form).getAll('offering')});
+  owner = userSelect.value;
+  const draft = drafts.get(owner);
+  message.value = draft?.message || '';
+  for (const input of choices.querySelectorAll('input')) input.checked = !!draft?.choices.includes(input.value);
+  error.hidden = true;
+  showReceipt();
+});
+
+function progressCell(received, needed) {
+  const cell = make('td', 'offering-progress');
+  // Amounts are free text. Only compare numbers expressed in the same unit.
+  const amount = /^(\d+(?:\.\d+)?)(?:\s+(.+))?$/;
+  const have = received?.trim().match(amount);
+  const goal = needed?.trim().match(amount);
+  const sameUnit = have && goal && (have[2] === goal[2] ||
+    (have[1] === '1' && have[2] + 's' === goal[2]) ||
+    (goal[1] === '1' && goal[2] + 's' === have[2]));
+  if (!sameUnit || !Number.isFinite(+have[1]) || !Number.isFinite(+goal[1])) {
+    cell.textContent = 'Received ' + (received || '—') + '\nNeeded ' + (needed || '—');
+    return cell;
+  }
+  cell.textContent = have[1] + ' of ' + needed;
+  if (Number(goal[1]) > 0) {
+    const bar = make('progress');
+    bar.max = Number(goal[1]);
+    bar.value = Number(have[1]);
+    bar.setAttribute('aria-hidden', 'true');
+    cell.append(bar);
+  }
+  return cell;
 }
-prefillName();
-document.addEventListener('discussion-saved', prefillName);
-document.addEventListener('visitor-changed', prefillName);
 
 function showOfferings(rows) {
   const key = JSON.stringify(rows);
@@ -38,16 +65,17 @@ function showOfferings(rows) {
   const focused = document.activeElement;
   const items = [], options = [];
   offeringNames.clear();
-  for (const {id, name, reason, status} of rows) {
+  for (const {id, name, reason, received, needed, status} of rows) {
     offeringNames.set(Number(id), name);
     const row = make('tr');
     const title = make('th', '', name);
     title.scope = 'row';
+    title.append(make('span', 'offering-reason', reason));
     const state = make('td');
     const badge = make('span', 'offering-status', status);
     badge.dataset.status = status.trim().toLowerCase();
     state.append(badge);
-    row.append(title, make('td', '', reason), state);
+    row.append(title, progressCell(received, needed), state);
     items.push(row);
 
     if (['fulfilled', 'closed'].includes(badge.dataset.status)) continue;
@@ -87,45 +115,67 @@ export async function loadOfferings() {
   }
 }
 
+function showReceipt() {
+  const receipt = receipts.get(userSelect.value);
+  form.hidden = !!receipt;
+  confirmation.hidden = !receipt;
+  if (!receipt) return;
+  $('h3', confirmation).textContent = receipt.delivered ? 'Offer sent to the maintainer’s inbox.' : 'Offer saved.';
+  $('p', confirmation).hidden = retry.hidden = receipt.delivered;
+}
+
+// Once /offers succeeds, a retry must only send the inbox message.
+async function deliverOffer(user, text) {
+  userSelect.disabled = retry.disabled = another.disabled = true;
+  retry.textContent = 'Sending…';
+  try {
+    await sendToMaintainer(user, text);
+    receipts.set(user, {delivered:true});
+  } catch {
+    receipts.set(user, {delivered:false, text});
+  } finally {
+    retry.textContent = 'Retry inbox delivery';
+    userSelect.disabled = retry.disabled = another.disabled = false;
+  }
+  showReceipt();
+  $('h3', confirmation).focus();
+}
+
+retry.onclick = () => deliverOffer(userSelect.value, receipts.get(userSelect.value).text);
+$('#offer-inbox').onclick = () => openInbox(maintainer);
 form.oninput = () => { error.hidden = true; };
 form.onsubmit = async event => {
   event.preventDefault();
   if (send.disabled) return;
   const selected = [...choices.querySelectorAll(':checked')].map(input => input.labels[0].textContent.trim());
-  const user = displayName.value.trim(), text = message.value.trim();
-  const invalidName = !user || user.toLowerCase() === 'maintainer';
-  if (!selected.length || invalidName || !text) {
-    error.textContent = !selected.length ? 'Select at least one offering.' :
-      invalidName ? 'Enter your own display name.' : 'Enter a message.';
+  const user = userSelect.value, text = message.value.trim();
+  if (!selected.length || !text) {
+    error.textContent = !selected.length ? 'Select at least one offering.' : 'Enter a message.';
     error.hidden = false;
-    (!selected.length ? $('input', choices) : invalidName ? displayName : message).focus();
+    (!selected.length ? $('input', choices) : message).focus();
     return;
   }
   error.hidden = true;
-  send.disabled = choices.disabled = displayName.disabled = message.disabled = true;
+  send.disabled = choices.disabled = userSelect.disabled = message.disabled = true;
   send.textContent = 'Sending…';
+  const items = selected.join(', ');
   try {
     await request('/offers', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({user_name:user, request:selected.join(', '), message:text}),
+      body:JSON.stringify({user_name:user, request:items, message:text}),
     });
     form.reset();
-    prefilled = displayName.value = user;
-    try { localStorage.setItem('onefold-visitor', user); } catch { /* Storage disabled. */ }
-    $('#offer-inbox').onclick = () => openInbox(user);
-    form.hidden = true;
-    confirmation.hidden = false;
-    $('h3', confirmation).focus();
+    await deliverOffer(user, 'Offer · ' + items + '\n\n' + text);
   } catch (problem) {
     error.textContent = problem.message || 'Could not confirm the offer.';
     error.hidden = false;
   } finally {
-    send.disabled = choices.disabled = displayName.disabled = message.disabled = false;
+    send.disabled = choices.disabled = userSelect.disabled = message.disabled = false;
     send.textContent = 'Send offer';
   }
 };
-$('#edit-offer').onclick = () => {
-  confirmation.hidden = true;
-  form.hidden = false;
+another.onclick = () => {
+  receipts.delete(userSelect.value);
+  showReceipt();
   $('input', choices).focus();
 };

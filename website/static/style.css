@@ -68,6 +68,11 @@ svg, .icon {flex-shrink: 0; width: 1.125rem; height: 1.125rem; display: block}
 .projects {left:-.6rem; right:auto}
 .projects svg {margin-left:1rem; color:var(--accent)}
 .rule {height:1.1rem; width:1px; background:#38393d}
+.user-picker {display:flex; align-items:center; gap:.45rem; min-width:0; color:var(--muted); font-size:.9rem; font-weight:500}
+#user-select {min-width:0; max-width:9.5rem; padding:.45rem .5rem; border:1px solid #414246; border-radius:.5rem; color:var(--ink); background:#1d1e21; font:inherit; text-overflow:ellipsis; cursor:pointer}
+#user-select:hover {border-color:#64666d}
+.current-user {font-size:.93rem; font-weight:520; letter-spacing:normal; color:var(--body); overflow-wrap:anywhere}
+.posting-as {font-size:.9rem; color:var(--muted)}
 .dot {width:.48rem; height:.48rem; border-radius:50%; background:var(--dim); margin-right:.1rem}
 #status[data-state=live] .dot {background: #6bdda2; box-shadow:0 0 0 .23rem #6cdea313}
 #status[data-state=offline] .dot {background:#ff886f}
@@ -132,15 +137,15 @@ code {font-size:.88em; color:#dcdee6; background:#26272c; border:1px solid #393b
 #file-list {max-height:17.5rem}
 #files .panel-head, #offerings .panel-head, #contributors .panel-head {min-height:4rem}
 #files .panel-head {border-bottom:none}
-#offering-list {max-height:22rem}
+#offering-list {container-type:inline-size; max-height:24rem}
 #contributor-list {max-height:20rem}
 #offerings table, #contributors table {width:100%; border-spacing:0; table-layout:fixed; text-align:left; font-size:.92rem; line-height:1.5}
 #offerings :is(th, td), #contributors :is(th, td) {padding:.92rem .55rem; vertical-align:top; overflow-wrap:anywhere}
 #offerings tr > :first-child, #contributors tr > :first-child {padding-left:var(--pad)}
 #offerings tr > :last-child, #contributors tr > :last-child {padding-right:var(--pad)}
 #offerings thead th, #contributors thead th {position:sticky; top:0; background:#1e1f22; padding-block:.6rem; font-size:.825rem; color:var(--muted); font-weight:500}
-#offerings thead th:first-child {width:30%}
-#offerings thead th:last-child {width:clamp(7rem,24%,10rem)}
+#offerings thead th:nth-child(2) {width:25%}
+#offerings thead th:last-child {width:7rem}
 #contributors thead th:first-child {width:26%}
 #contributors thead th:nth-child(2) {width:26%}
 #offerings tbody th, #contributors tbody th {font-weight:570; letter-spacing:-.015em}
@@ -149,6 +154,13 @@ code {font-size:.88em; color:#dcdee6; background:#26272c; border:1px solid #393b
 #offerings td.empty, #contributors td.empty {padding-block:1.35rem; color:var(--muted)}
 .contrib-user span {display:block}
 .contrib-user time {display:block; margin-top:.18rem; font-size:.78rem; font-weight:420; color:var(--dim)}
+.offering-reason {display:block; margin-top:.23rem; font-size:.855rem; line-height:1.48; font-weight:420; letter-spacing:normal; color:var(--muted)}
+.offering-progress {font-size:.86rem; font-variant-numeric:tabular-nums}
+.offering-progress progress {display:block; appearance:none; border:0; width:100%; height:.3rem; margin-top:.55rem; border-radius:1rem; overflow:hidden; background:var(--line); color:var(--accent)}
+.offering-progress progress::-webkit-progress-bar {background:var(--line)}
+.offering-progress progress::-webkit-progress-value {background:currentColor}
+.offering-progress progress::-moz-progress-bar {background:currentColor}
+#offering-rows tr:has([data-status=fulfilled]) progress {color:#8fdec9}
 .offering-status {display:inline-block; max-width:100%; padding:.1rem .5rem; border-radius:.42rem; background:#2c2e33; color:#d0d2d8; font-size:.8rem; font-weight:525}
 .offering-status::first-letter {text-transform:uppercase}
 .offering-status:is([data-status=open],[data-status=requested]) {color:#ffb388; background:#3b291f}
@@ -166,8 +178,8 @@ code {font-size:.88em; color:#dcdee6; background:#26272c; border:1px solid #393b
 #offerings .form-actions button {flex-shrink:0}
 #offer-confirmation .form-actions {flex-wrap:wrap; gap:.5rem}
 #offer-confirmation p {color:var(--body); line-height:1.5}
-#offer-error, #offering-error, #contributor-error, #convo-error {font-size:.9rem; color:#ffad8a}
-#offering-error, #contributor-error, #convo-error {padding:.85rem var(--pad)}
+#offer-error, #offering-error, #contributor-error {font-size:.9rem; color:#ffad8a}
+#offering-error, #contributor-error {padding:.85rem var(--pad)}
 .file-row {display:flex; padding:.96rem var(--pad); gap:.75rem; align-items:center; color:var(--muted); font-size:.9rem}
 .file-row span:first-of-type {flex:1; word-break:break-word; color:var(--body); font-size:1rem}
 .file-row svg:last-child {width:1rem; height:1rem}
@@ -203,13 +215,12 @@ dialog::backdrop {background:#060708bf; backdrop-filter:blur(4px)}
 .detail-content {padding:1.15rem; margin:0 var(--pad) var(--pad); background:var(--page); white-space:pre-wrap; overflow-wrap:anywhere; font-size:.93rem; border-radius:.6rem; line-height:1.65}
 #discussion {width:min(94vw,43rem)}
 #inbox {width:min(94vw,37rem)}
-#inbox-identity, #inbox-peer, #inbox-compose {display:flex; align-items:center; gap:.8rem; padding:1rem var(--pad)}
-#inbox-identity {flex-wrap:wrap}
-#inbox-identity label {width:100%; font-size:.925rem}
-#inbox-name {flex:1}
-#inbox-peer .grow {min-width:0}
-#inbox-peer strong {font-size:1rem; font-weight:580}
-#inbox-as {display:block; color:var(--muted); overflow-wrap:anywhere; margin-top:.2rem}
+#inbox-compose {display:flex; align-items:center; gap:.8rem; padding:1rem var(--pad)}
+#inbox-threads {display:flex; flex:none; gap:1.15rem; padding-inline:var(--pad); border-bottom:1px solid var(--line)}
+#inbox-threads button {flex:none; padding:.85rem 0; color:var(--muted); font-size:.9rem; font-weight:500; border-bottom:2px solid transparent; outline-offset:-2px}
+#inbox-threads button:hover {color:var(--ink)}
+#inbox-threads button[aria-pressed=true] {color:var(--accent); border-color:currentColor}
+#inbox-notice {margin-top:.85rem}
 #inbox-notice, #inbox-error {padding:0 var(--pad) .85rem; font-size:.84rem; line-height:1.5; color:var(--muted)}
 #inbox-error {color:var(--focus)}
 #inbox-log {min-height:5rem; height:min(38dvh,23rem); padding:1rem var(--pad); border-block:1px solid var(--line); background:var(--page); overscroll-behavior:contain}
@@ -235,8 +246,8 @@ dialog::backdrop {background:#060708bf; backdrop-filter:blur(4px)}
 #thread .actions .reply {margin-left:0}
 #composer {display:grid; gap:.75rem; padding:1.25rem var(--pad); background:#1c1d20; overflow:auto; flex-shrink:0; max-height:52dvh}
 #thread:not(:empty) + #composer {border-top:1px solid #37393d}
-.input-name,.reply-heading,.form-actions {display:flex; align-items:center; gap:.85rem}
-.input-name, .reply-heading {font-size:.9rem; font-weight:500; color:#c2c3ca}
+.reply-heading,.form-actions {display:flex; align-items:center; gap:.85rem}
+.reply-heading {font-size:.9rem; font-weight:500; color:#c2c3ca}
 .reply-heading,.form-actions {justify-content:space-between}
 .reply-heading .icon-button {min-height:1.5rem}
 input,textarea {min-width:0; background:#121315; color:var(--ink); font-size:1rem; font-weight:400; padding:.65rem .85rem; border:1px solid #3b3c40; border-radius:.5rem; line-height:1.5}
@@ -262,8 +273,8 @@ textarea {width:100%; min-height:4rem; resize:vertical; max-height:24vh}
 .reading > :last-child {margin-bottom:0}
 
 @media (max-width:1160px) {
-  #open-inbox span, #open-convo span {display:none}
-  #open-inbox svg, #open-convo svg {width:1.3rem; height:1.3rem}
+  #open-inbox span {display:none}
+  #open-inbox svg {width:1.3rem; height:1.3rem}
   :root {--gap:1rem; --pad:1.18rem}
   .wrap {width:94%}
   .filters {gap:0; justify-content:space-between}
@@ -302,13 +313,12 @@ textarea {width:100%; min-height:4rem; resize:vertical; max-height:24vh}
   .project-line {gap:.7rem}
   .board {padding:1rem 0 2rem}
   #activity .panel-head {min-height:3.5rem}
-  .filters {justify-content:space-between; gap:.86rem}
+  .filters {justify-content:space-between; gap:.45rem}
   .filters button {font-size:.86rem; padding-bottom:.65rem}
-  .filters button:last-child {padding-right:.75rem}
   .log {padding-block:1rem}
   .log-item,.comment {gap:.68rem}
   .entry-head {gap:.42rem; flex-wrap:wrap}
-  .kind {display:none}
+  .kind {font-size:.79rem; overflow-wrap:anywhere}
   .entry-text {line-height:1.5}
   .actions {gap:1rem}
   .button {padding:.47rem .6rem; font-size:.85rem; min-height:2.15rem}
@@ -331,7 +341,7 @@ textarea {width:100%; min-height:4rem; resize:vertical; max-height:24vh}
 }
 @media (max-width:390px) {
   :root {--pad:.78rem}
-  .filters {gap:.65rem}
+  .filters {gap:.25rem}
   .filters button {font-size:.825rem}
   .nav-content {gap:.65rem}
   #status {gap:.32rem}
@@ -341,9 +351,8 @@ textarea {width:100%; min-height:4rem; resize:vertical; max-height:24vh}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 #activity, #files, #offerings, #contributors {scroll-margin-top:calc(var(--nav) + 1rem)}
-#open-convo[aria-expanded=true] {color:var(--accent)}
-.log.convo-mode, .convo-feed {display:flex; flex-direction:column; gap:.75rem; padding:1.15rem var(--pad)}
-.log.convo-mode:has(.empty), .convo-feed:has(.empty) {padding:0}
+.log.convo-mode {display:flex; flex-direction:column; gap:.75rem; padding:1.15rem var(--pad)}
+.log.convo-mode:has(.empty) {padding:0}
 .convo-msg {display:block; width:fit-content; max-width:88%; text-align:left; background:var(--raised); border:1px solid #303135; border-radius:.85rem .85rem .85rem .22rem; padding:.75rem .95rem}
 button.convo-msg:hover {border-color:#4b4d54; background:#27282d}
 .convo-msg.maintainer {margin-left:auto; background:#28233a; border-color:#413860; border-radius:.85rem .85rem .22rem .85rem}
@@ -356,36 +365,37 @@ button.convo-msg:hover {border-color:#4b4d54; background:#27282d}
 .convo-msg.handler .convo-author {color:#f6c062}
 .convo-head time {font-size:.75rem; color:var(--dim)}
 .convo-text {display:block; font-size:.94rem; line-height:1.52; color:var(--body); white-space:pre-wrap; overflow-wrap:anywhere}
-.drawer-backdrop {position:fixed; inset:0; z-index:25; background:#060708b3; backdrop-filter:blur(3px); opacity:0; transition:opacity .22s ease}
-.drawer-backdrop.open {opacity:1}
-.drawer {position:fixed; top:0; right:0; bottom:0; z-index:30; width:min(100vw,29rem); max-height:100dvh; display:flex; flex-direction:column; background:var(--surface); border-left:1px solid #3c3e44; box-shadow:-1.2rem 0 4rem #0008; transform:translateX(100%); visibility:hidden; transition:transform .24s cubic-bezier(.22,1,.36,1), visibility 0s linear .24s}
-.drawer.open {transform:translateX(0); visibility:visible; transition:transform .24s cubic-bezier(.22,1,.36,1), visibility 0s linear 0s}
-.drawer .dialog-head h2 {font-size:1.12rem; min-width:0}
-.drawer-note {padding:.7rem var(--pad); font-size:.83rem; line-height:1.45; color:var(--muted); border-bottom:1px solid var(--line-soft); background:#16171a; flex-shrink:0}
-#convo-log {flex:1; min-height:0; background:var(--page); overscroll-behavior:contain}
-body:has(.drawer.open) {overflow:hidden}
 #activity .panel-head {gap:.25rem}
 #find[aria-expanded=true] {color:var(--accent)}
 #search {display:flex; gap:.6rem; align-items:center; padding:.8rem var(--pad) 0}
 #search input {font-size:.94rem}
-.log-item .snippet.sql {-webkit-line-clamp:2}
 @media (max-width:490px) {
   #offerings table, #contributors table {font-size:.855rem}
-  #offerings thead th:last-child {width:5.8rem}
-  #offerings :is(th, td), #contributors :is(th, td) {padding-inline:.32rem}
+  #contributors :is(th, td) {padding-inline:.32rem}
   .offering-status {padding-inline:.35rem; font-size:.76rem}
   #detail .dialog-head {gap:.4rem}
   #detail-title {font-size:1rem}
   #detail .button {font-size:.8rem; padding-inline:.45rem}
   #detail .button svg {display:none}
 }
+@container (max-width:30rem) {
+  #offerings thead {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  #offerings :is(table, tbody) {display:block}
+  #offering-rows tr {display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.55rem .8rem; padding:.95rem var(--pad)}
+  #offering-rows tr + tr {border-top:1px solid var(--line-soft)}
+  #offerings #offering-rows :is(th,td) {border:0; padding:0}
+  #offering-rows td:last-child:not(.empty) {grid-column:2; grid-row:1}
+  #offering-rows :is(.offering-progress,.empty) {grid-column:1/-1}
+  .offering-progress {display:flex; align-items:center; gap:.8rem}
+  .offering-progress progress {flex:1; min-width:3rem; margin-top:0}
+}
 #status-label {font-size:.88rem}
 #sync-menu {min-width:16rem; max-width:calc(100vw - 2rem); max-height:calc(100dvh - var(--nav) - 1rem); overflow:auto}
 @media (max-width:1100px) {
   .nav-content {gap:.9rem}
 }
-@media (max-width:895px) {
-  .nav-content .slash, #projects {display:none}
+@media (max-width:950px) {
+  .nav-content .slash, .dropdown:has(#projects) {display:none}
   #sync-menu {right:-5rem}
 }
 @media (max-width:750px) {
@@ -395,6 +405,9 @@ body:has(.drawer.open) {overflow:hidden}
 @media (max-width:560px) {
   .nav-content {gap:.7rem}
   #status {gap:.35rem}
+  .user-picker {font-size:.83rem; gap:.3rem}
+  #user-select {padding:.42rem .25rem; max-width:7.6rem}
+  .nav-content:has(.user-picker) .brand {font-size:0; gap:0}
 }
 @media (max-width:435px) {
   #status {min-width:1.7rem}
@@ -407,6 +420,10 @@ body:has(.drawer.open) {overflow:hidden}
   #offering-list {max-height:26rem}
   .navbar .brand {font-size:1.02rem}
   .nav-content {gap:.4rem}
+}
+@media (max-width:350px) {
+  .user-picker span {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  .filters button {font-size:.75rem; padding-inline:0}
 }
 
 .reading img {max-width:100%; display:block; margin-inline:auto; height:auto}

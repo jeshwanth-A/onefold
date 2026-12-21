@@ -34,7 +34,13 @@
       </div>
     </div>
     <div class="rule"></div>
-    <button id="open-convo" class="subtle" aria-label="Conversation" aria-expanded="false" aria-controls="convo-drawer"><i data-icon="convo"></i><span>Conversation</span></button>
+    <label class="user-picker"><span>User</span>
+      <select id="user-select">
+        <option>Demo Maya</option>
+        <option>Demo Ravi</option>
+        <option>Maintainer</option>
+      </select>
+    </label>
     <button id="open-inbox" class="subtle" aria-label="Inbox" aria-haspopup="dialog"><i data-icon="mail"></i><span>Inbox</span></button>
     <button id="about" class="subtle"><i data-icon="info"></i><span>What is Onefold?</span></button>
     <a class="button github" href="https://github.com/jeshwanth-A/onefold" target="_blank" rel="noopener noreferrer" aria-label="Read source on GitHub">
@@ -65,6 +71,7 @@
           <button data-source="agent" aria-pressed="false">Agent</button>
           <button data-source="onefold" aria-pressed="false">Onefold</button>
           <button data-source="handoff" aria-pressed="false">Handoffs</button>
+          <button data-source="convo" aria-pressed="false">Conversation</button>
         </div>
         <div id="search" hidden>
           <input type="search" id="term" maxlength="150" placeholder="Search activity…" aria-label="Search activity">
@@ -82,7 +89,7 @@
         <p id="offering-error" role="status" hidden>Couldn’t refresh offerings. Retrying…</p>
         <div id="offering-list" class="scroll">
           <table aria-labelledby="offerings-title">
-            <thead><tr><th scope="col">Name</th><th scope="col">Reason</th><th scope="col">Status</th></tr></thead>
+            <thead><tr><th scope="col">Request</th><th scope="col">Progress</th><th scope="col">Status</th></tr></thead>
             <tbody id="offering-rows"><tr><td class="empty" colspan="3">Loading offerings…</td></tr></tbody>
           </table>
         </div>
@@ -92,7 +99,6 @@
             <legend class="sr-only">What can you offer? Select one or more.</legend>
             <label id="offer-other"><input type="checkbox" name="offering" value="other">Other</label>
           </fieldset>
-          <label class="input-name">Name<input id="offer-name" required maxlength="32" autocomplete="nickname" placeholder="Your display name"></label>
           <label for="offer-message">Message</label>
           <textarea id="offer-message" rows="3" maxlength="2000" required aria-describedby="offer-notice" placeholder="What can you offer?"></textarea>
           <p id="offer-error" role="alert" hidden></p>
@@ -102,10 +108,11 @@
           </div>
         </form>
         <div id="offer-confirmation" hidden>
-          <h3 tabindex="-1">Offer sent</h3>
-          <p>The maintainer will message you to finalise your offering.</p>
+          <h3 tabindex="-1" role="status"></h3>
+          <p hidden>We couldn’t confirm inbox delivery. Check your inbox before retrying.</p>
           <div class="form-actions">
             <button class="button" id="edit-offer">Make another offer</button>
+            <button class="button" id="retry-inbox" hidden>Retry inbox delivery</button>
             <button class="button primary" id="offer-inbox">Open inbox</button>
           </div>
         </div>
@@ -141,24 +148,15 @@
 </main>
 <dialog id="inbox" aria-labelledby="inbox-title">
   <div class="dialog-head">
-    <h2 id="inbox-title"><i data-icon="mail"></i>Inbox</h2>
+    <h2 id="inbox-title"><i data-icon="mail"></i>Inbox <span class="current-user"></span></h2>
     <button class="icon-button close" aria-label="Close"><i data-icon="x"></i></button>
   </div>
-  <form id="inbox-identity">
-    <label for="inbox-name">Display name</label>
-    <input id="inbox-name" maxlength="32" autocomplete="nickname" required placeholder="Your display name">
-    <button class="button">Open</button>
-  </form>
-  <div id="inbox-peer" hidden>
-    <span class="identity maintainer"><i data-icon="maintainer"></i></span>
-    <div class="grow"><strong>Maintainer</strong><small id="inbox-as"></small></div>
-    <button id="inbox-switch" class="button">Switch name</button>
-  </div>
-  <p id="inbox-notice">Demo inboxes are open to anyone with the display name. Use sample messages only.</p>
+  <div id="inbox-threads" class="scroll" role="group" aria-label="Conversations" hidden></div>
+  <p id="inbox-notice">Public demo. Anyone can read messages and reply as Maintainer.</p>
   <p id="inbox-error" role="alert" hidden></p>
-  <div id="inbox-log" class="scroll" role="log" aria-label="Messages with Maintainer" hidden></div>
-  <form id="inbox-compose" hidden>
-    <textarea id="inbox-message" rows="2" maxlength="4000" aria-label="Message to Maintainer" required placeholder="Message Maintainer…"></textarea>
+  <div id="inbox-log" class="scroll" role="log" aria-label="Inbox messages"></div>
+  <form id="inbox-compose">
+    <textarea id="inbox-message" rows="2" maxlength="4000" required></textarea>
     <button class="button primary">Send</button>
   </form>
 </dialog>
@@ -196,7 +194,7 @@
       <span></span>
       <button type="button" class="icon-button" id="cancel-target" aria-label="Reply to original post"><i data-icon="x"></i></button>
     </div>
-    <label class="input-name">Name<input id="name" name="name" required maxlength="32" autocomplete="nickname" placeholder="Your display name"></label>
+    <p class="posting-as">Posting as <span class="current-user"></span></p>
     <label class="sr-only" for="message">Message</label>
     <textarea id="message" rows="4" required maxlength="4000" placeholder="Start a discussion…"></textarea>
     <div class="form-actions">
@@ -205,18 +203,6 @@
     </div>
   </form>
 </dialog>
-<div id="convo-backdrop" class="drawer-backdrop" hidden></div>
-<aside id="convo-drawer" class="drawer" aria-labelledby="convo-title" aria-hidden="true">
-  <div class="dialog-head">
-    <h2 id="convo-title"><i data-icon="convo"></i>Maintainer conversation <span class="count" id="convo-count" hidden></span></h2>
-    <button class="icon-button close" aria-label="Close conversation"><i data-icon="x"></i></button>
-  </div>
-  <p class="drawer-note">Public chat between the maintainer and the agent.</p>
-  <p id="convo-error" role="status" hidden>Couldn’t refresh conversation. Retrying…</p>
-  <div id="convo-log" class="scroll convo-feed" role="log" aria-label="Maintainer conversation">
-    <p class="empty">Loading conversation…</p>
-  </div>
-</aside>
 <div id="toast" role="status" hidden></div>
 </body>
 </html>

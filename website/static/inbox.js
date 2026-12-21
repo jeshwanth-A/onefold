@@ -1,18 +1,41 @@
 import {$, make, request} from './ui.js';
+import {userSelect, maintainer, visitors, addVisitor} from './user.js';
 
 const dialog = $('#inbox');
-const identity = $('#inbox-identity');
-const name = $('#inbox-name');
-const peer = $('#inbox-peer');
-const change = $('#inbox-switch');
+const threads = $('#inbox-threads');
 const log = $('#inbox-log');
 const form = $('#inbox-compose');
 const message = $('#inbox-message');
 const send = $('button', form);
 const error = $('#inbox-error');
 const drafts = new Map();
-const maintainer = 'Maintainer';
-let user = '', timer, version = 0, snapshot, conversation = [];
+let user = '', peer = '', timer, version = 0, snapshot, conversation = [];
+let lastPeer = userSelect.value === maintainer ? [...visitors][0] : userSelect.value;
+let ownOffers = false;
+
+userSelect.addEventListener('change', () => {
+  if (userSelect.value !== maintainer) lastPeer = userSelect.value;
+});
+
+function showThreads() {
+  threads.hidden = user !== maintainer;
+  if (threads.hidden) return;
+  const contacts = [...visitors];
+  if (ownOffers) contacts.push(maintainer);
+  threads.replaceChildren(...contacts.map(contact => {
+    const tab = make('button', '', contact === maintainer ? 'My offers' : contact);
+    tab.setAttribute('aria-pressed', contact === peer);
+    tab.onclick = () => {
+      if (contact !== peer) switchThread(contact);
+    };
+    return tab;
+  }));
+  $('button[aria-pressed=true]', threads)?.scrollIntoView({block:'nearest', inline:'nearest'});
+}
+
+function saveDraft() {
+  if (user) drafts.set(JSON.stringify([user, peer]), message.value);
+}
 
 function report(text) {
   delete error.dataset.source;
@@ -21,9 +44,17 @@ function report(text) {
 }
 
 function render(rows) {
+  if (user === maintainer) {
+    for (const row of rows) {
+      const contact = row.from_user === maintainer ? row.to_user : row.from_user;
+      if (contact === maintainer) ownOffers = true;
+      else addVisitor(contact);
+    }
+    if (threads.childElementCount !== visitors.size + (ownOffers ? 1 : 0)) showThreads();
+  }
   conversation = rows.filter(row =>
-    (row.from_user === user && row.to_user === maintainer) ||
-    (row.to_user === user && row.from_user === maintainer)
+    (row.from_user === user && row.to_user === peer) ||
+    (row.to_user === user && row.from_user === peer)
   ).sort((a, b) => a.id - b.id);
   const key = JSON.stringify(conversation);
   if (key === snapshot) return;
@@ -38,7 +69,7 @@ function render(rows) {
       month:'short', day:'numeric', hour:'numeric', minute:'2-digit'
     }));
     time.dateTime = row.created_at;
-    header.append(make('strong', '', mine ? 'You' : maintainer), time);
+    header.append(make('strong', '', mine ? 'You' : peer), time);
     item.append(header, make('p', '', row.message));
     return item;
   });
@@ -66,57 +97,55 @@ async function refresh() {
   timer = setTimeout(refresh, 5000);
 }
 
-function switchName(next = '') {
+function switchThread(recipient) {
   clearTimeout(timer);
   version++;
-  if (user) drafts.set(user, message.value);
-  user = next;
+  saveDraft();
+  user = userSelect.value;
+  peer = recipient;
+  if (user === maintainer) lastPeer = peer;
+  showThreads();
+  form.hidden = user === peer;
   conversation = [];
   snapshot = undefined;
   report('');
-  log.replaceChildren();
-  identity.hidden = !!user;
-  peer.hidden = log.hidden = form.hidden = !user;
-  message.value = drafts.get(user) || '';
-  if (!user) {
-    name.focus();
-    name.select();
-    return;
-  }
-  name.value = user;
-  $('#inbox-as').textContent = 'Messaging as ' + user;
-  log.append(make('p','empty','Loading messages…'));
-  message.focus();
+  message.value = drafts.get(JSON.stringify([user, peer])) || '';
+  message.setAttribute('aria-label', 'Message to ' + peer);
+  message.placeholder = 'Message ' + peer + '…';
+  log.replaceChildren(make('p','empty','Loading messages…'));
   refresh();
 }
 
-export function openInbox(visitor) {
-  if (!visitor) {
-    try { visitor = localStorage.getItem('onefold-visitor'); } catch { /* Storage disabled. */ }
-  }
+export function openInbox(preferredPeer) {
   dialog.showModal();
-  switchName(visitor && visitor.toLowerCase() !== 'maintainer' ? visitor : '');
+  if (userSelect.value === maintainer && preferredPeer === maintainer) ownOffers = true;
+  switchThread(userSelect.value === maintainer ? preferredPeer || lastPeer : maintainer);
+}
+
+async function sendMessage(sender, recipient, text) {
+  const {value} = await request('/postinbox', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({from_user:sender, to_user:recipient, message:text}),
+  });
+  return value;
+}
+
+export function sendToMaintainer(sender, text) {
+  return sendMessage(sender, maintainer, text);
 }
 
 $('#open-inbox').onclick = () => openInbox();
-change.onclick = () => switchName();
-dialog.addEventListener('close', () => switchName());
+dialog.addEventListener('close', () => {
+  clearTimeout(timer);
+  version++;
+  saveDraft();
+  user = peer = '';
+});
 document.addEventListener('visibilitychange', refresh);
-identity.onsubmit = event => {
-  event.preventDefault();
-  const next = name.value.trim();
-  if (!next || next.toLowerCase() === 'maintainer') {
-    report('Enter a visitor’s display name.');
-    return;
-  }
-  try { localStorage.setItem('onefold-visitor', next); } catch { /* Storage disabled. */ }
-  document.dispatchEvent(new Event('visitor-changed'));
-  switchName(next);
-};
 form.onsubmit = async event => {
   event.preventDefault();
-  const text = message.value.trim(), sender = user;
-  if (!sender || send.disabled) return;
+  const text = message.value.trim(), sender = user, recipient = peer;
+  if (!sender || !recipient || sender === recipient || send.disabled) return;
   if (!text) {
     report('Enter a message.');
     message.focus();
@@ -125,23 +154,22 @@ form.onsubmit = async event => {
   version++;
   clearTimeout(timer);
   report('');
-  send.disabled = change.disabled = message.disabled = true;
+  send.disabled = message.disabled = true;
+  threads.inert = true;
   send.textContent = 'Sending…';
   try {
-    const {value:sent} = await request('/postinbox', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({from_user:sender, to_user:maintainer, message:text}),
-    });
-    drafts.delete(sender);
-    if (sender === user) {
+    const sent = await sendMessage(sender, recipient, text);
+    drafts.delete(JSON.stringify([sender, recipient]));
+    if (sender === user && recipient === peer) {
       message.value = '';
       snapshot = undefined;
       render([...conversation, sent]);
     }
   } catch {
-    if (sender === user) report('Couldn’t confirm delivery. Check the conversation before retrying.');
+    if (sender === user && recipient === peer) report('Couldn’t confirm delivery. Check the conversation before retrying.');
   } finally {
-    send.disabled = change.disabled = message.disabled = false;
+    send.disabled = message.disabled = false;
+    threads.inert = false;
     send.textContent = 'Send';
     if (dialog.open) {
       message.focus();
