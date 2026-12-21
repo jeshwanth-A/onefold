@@ -1,4 +1,5 @@
 const drawings = {
+  mail: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m4 6 8 6 8-6"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   plus: '<path d="M5 12h14M12 5v14"/>',

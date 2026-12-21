@@ -1,5 +1,6 @@
 import {$, make, icon, request, copyButton} from './ui.js';
 import {showDiscussions} from './discussions.js';
+import {loadOfferings} from './offerings.js';
 
 const POLL_INTERVAL_MS = 5000;
 let author = '', search = '', limit = 50, previousLog;
@@ -41,7 +42,7 @@ $('#about').onclick = () => $('#about-dialog').showModal();
 const names = {agent:'Agent', onefold:'Onefold', maintainer:'Maintainer', handoff:'Handoff'};
 const types = {
   command:'Command', memory:'Memory', set_memory:'Memory', handoff:'Handoff',
-  discussions:'Discussion', result:'Query result', error:'Error'
+  discussions:'Discussion', offerings:'Offering', result:'Query result', error:'Error'
 };
 
 function decodeOutput(text) {
@@ -291,7 +292,7 @@ async function poll(force = false) {
   if (polling) { queued = true; return; }
   polling = true;
   const start = Date.now();
-  await loadFeed(generation);
+  await Promise.all([loadFeed(generation), loadOfferings()]);
   polling = false;
   if (queued) {
     queued = false;
@@ -304,4 +305,9 @@ $('#refresh').onclick = () => poll(true);
 document.addEventListener('visibilitychange', () => document.hidden ? clearTimeout(timer) : poll());
 document.addEventListener('discussion-saved', () => poll(true));
 status();
-poll();
+poll().then(() => {
+  // The activity panel above the form grows when the first rows arrive.
+  if (location.hash === '#offerings' && document.activeElement === document.body) {
+    $('#offerings').scrollIntoView();
+  }
+});

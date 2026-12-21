@@ -24,6 +24,16 @@ class NewPost(BaseModel):
     message : str
     parent_id : int | None = None 
 
+class inboxPost(BaseModel):
+    from_user : str 
+    to_user : str 
+    message : str 
+
+class offerPost(BaseModel): 
+    user_name : str
+    request : str
+    message : str 
+
 @app.get("/activity")
 def get_activity(author:str | None = None, limit :int = 50):
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
@@ -69,5 +79,37 @@ def get_handoffs(limit :int = 50):
         return conn.execute(""" 
             select * from handoff order by id desc limit %s
         """,(limit,)
+        ).fetchall()
+
+@app.get("/offerings")
+def get_offerings():
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :  
+        return conn.execute(""" 
+            select * from offerings order by id 
+        """
+        ).fetchall()
+
+@app.post("/offers")
+def post_offers(post:offerPost):
+    with psycopg.connect(os.environ["DATABASE_URL"]) as conn : 
+        conn.execute("""
+            insert into offers (user_name,request,message) values (%s,%s,%s)
+        """,(post.user_name,post.request,post.message)
+        )
+
+@app.post("/postinbox")
+def get_inbox(post:inboxPost):
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+        return conn.execute("""
+            insert into inbox (from_user,to_user,message) values (%s,%s,%s) returning *
+            """,(post.from_user,post.to_user,post.message)
+        ).fetchone() 
+
+@app.get("/getinbox")
+def getinbox(user : str):
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+        return conn.execute("""
+            select * from inbox where from_user = %s or to_user = %s order by id desc
+        """,(user,user)
         ).fetchall()
 

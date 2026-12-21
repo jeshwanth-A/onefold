@@ -131,7 +131,38 @@ code {font-size:.88em; color:#dcdee6; background:#26272c; border:1px solid #393b
 .folder-path {color:var(--muted); font-size:.875rem}
 #file-list {max-height:17.5rem}
 #files .panel-head, #offerings .panel-head {min-height:4rem}
-#offerings .panel-head {border-bottom:none}
+#files .panel-head {border-bottom:none}
+#offering-list {max-height:22rem}
+#offerings table {width:100%; border-spacing:0; table-layout:fixed; text-align:left; font-size:.92rem; line-height:1.5}
+#offerings :is(th, td) {padding:.92rem .55rem; vertical-align:top; overflow-wrap:anywhere}
+#offerings tr > :first-child {padding-left:var(--pad)}
+#offerings tr > :last-child {padding-right:var(--pad)}
+#offerings thead th {position:sticky; top:0; background:#1e1f22; padding-block:.6rem; font-size:.825rem; color:var(--muted); font-weight:500}
+#offerings thead th:first-child {width:30%}
+#offerings thead th:last-child {width:clamp(7rem,24%,10rem)}
+#offerings tbody th {font-weight:570; letter-spacing:-.015em}
+#offerings td {color:var(--body); white-space:pre-wrap}
+#offerings tbody tr + tr > * {border-top:1px solid var(--line-soft)}
+#offerings td.empty {padding-block:1.35rem; color:var(--muted)}
+.offering-status {display:inline-block; max-width:100%; padding:.1rem .5rem; border-radius:.42rem; background:#2c2e33; color:#d0d2d8; font-size:.8rem; font-weight:525}
+.offering-status::first-letter {text-transform:uppercase}
+.offering-status:is([data-status=open],[data-status=requested]) {color:#ffb388; background:#3b291f}
+.offering-status[data-status=fulfilled] {color:#8fdec9; background:#203934}
+#offer-form, #offer-confirmation {display:grid; gap:.9rem; padding:1.25rem var(--pad); border-top:1px solid var(--line); background:#1c1d20}
+#offerings h3 {font-weight:580; font-size:1.05rem; letter-spacing:-.025em}
+#offer-choices {display:flex; flex-wrap:wrap; gap:.5rem 1.3rem; padding:0; margin:0; min-width:0; border:0}
+#offer-choices label {display:flex; align-items:center; gap:.5rem; min-height:1.75rem; color:var(--body); font-size:.94rem; cursor:pointer; overflow-wrap:anywhere}
+#offer-choices label:hover, #offer-choices label:has(:checked) {color:var(--ink)}
+#offer-choices input {margin:0; padding:0; width:1.05rem; height:1.05rem; flex:none; accent-color:var(--accent); cursor:pointer}
+#offer-form > label {font-size:.9rem; color:var(--body); font-weight:500}
+#offer-form > label[for=offer-message] {margin-bottom:-.45rem}
+#offer-notice {max-width:25rem}
+#offerings .form-actions {font-size:.825rem; line-height:1.45; color:var(--muted)}
+#offerings .form-actions button {flex-shrink:0}
+#offer-confirmation .form-actions {flex-wrap:wrap; gap:.5rem}
+#offer-confirmation p {color:var(--body); line-height:1.5}
+#offer-error, #offering-error {font-size:.9rem; color:#ffad8a}
+#offering-error {padding:.85rem var(--pad)}
 .file-row {display:flex; padding:.96rem var(--pad); gap:.75rem; align-items:center; color:var(--muted); font-size:.9rem}
 .file-row span:first-of-type {flex:1; word-break:break-word; color:var(--body); font-size:1rem}
 .file-row svg:last-child {width:1rem; height:1rem}
@@ -166,6 +197,27 @@ dialog::backdrop {background:#060708bf; backdrop-filter:blur(4px)}
 .detail-info {color:var(--muted); font-size:.875rem; margin:1.1rem var(--pad)}
 .detail-content {padding:1.15rem; margin:0 var(--pad) var(--pad); background:var(--page); white-space:pre-wrap; overflow-wrap:anywhere; font-size:.93rem; border-radius:.6rem; line-height:1.65}
 #discussion {width:min(94vw,43rem)}
+#inbox {width:min(94vw,37rem)}
+#inbox-identity, #inbox-peer, #inbox-compose {display:flex; align-items:center; gap:.8rem; padding:1rem var(--pad)}
+#inbox-identity {flex-wrap:wrap}
+#inbox-identity label {width:100%; font-size:.925rem}
+#inbox-name {flex:1}
+#inbox-peer .grow {min-width:0}
+#inbox-peer strong {font-size:1rem; font-weight:580}
+#inbox-as {display:block; color:var(--muted); overflow-wrap:anywhere; margin-top:.2rem}
+#inbox-notice, #inbox-error {padding:0 var(--pad) .85rem; font-size:.84rem; line-height:1.5; color:var(--muted)}
+#inbox-error {color:var(--focus)}
+#inbox-log {min-height:5rem; height:min(38dvh,23rem); padding:1rem var(--pad); border-block:1px solid var(--line); background:var(--page); overscroll-behavior:contain}
+.inbox-item {background:var(--raised); width:fit-content; max-width:88%; border-radius:.85rem .85rem .85rem .2rem; padding:.75rem .95rem}
+.inbox-item + .inbox-item {margin-top:.8rem}
+.inbox-item.mine {margin-left:auto; background:#39291f; border-radius:.85rem .85rem .2rem .85rem}
+.inbox-item div {display:flex; align-items:baseline; flex-wrap:wrap; gap:.3rem .75rem; margin-bottom:.38rem}
+.inbox-item strong {font-size:.8rem; font-weight:570; color:#cdbfff}
+.inbox-item.mine strong {color:var(--focus)}
+.inbox-item time {font-size:.75rem; color:#b7b7bd}
+.inbox-item p {font-size:.95rem; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere}
+#inbox-compose textarea {flex:1}
+#inbox-compose button {align-self:flex-end}
 #thread {padding:0 var(--pad); overscroll-behavior:contain}
 #thread:not(:empty) {min-height:6rem}
 #thread .comment {padding-block:1.1rem; gap:.8rem}
@@ -205,6 +257,8 @@ textarea {width:100%; min-height:4rem; resize:vertical; max-height:24vh}
 .reading > :last-child {margin-bottom:0}
 
 @media (max-width:1160px) {
+  #open-inbox span {display:none}
+  #open-inbox svg {width:1.3rem; height:1.3rem}
   :root {--gap:1rem; --pad:1.18rem}
   .wrap {width:94%}
   .filters {gap:0; justify-content:space-between}
@@ -220,7 +274,6 @@ textarea {width:100%; min-height:4rem; resize:vertical; max-height:24vh}
   #about svg {display:block; width:1.3rem; height:1.3rem}
   #about span {position:absolute; clip-path:inset(50%); width:1px; overflow:hidden}
   .nav-content {gap:1rem}
-  #offerings {order:2}
   #threads {max-height:70dvh; overflow:auto}
   #sync-menu {right:0}
 }
@@ -282,13 +335,17 @@ textarea {width:100%; min-height:4rem; resize:vertical; max-height:24vh}
   .actions button {font-size:.84rem}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-#activity, #files {scroll-margin-top:calc(var(--nav) + 1rem)}
+#activity, #files, #offerings {scroll-margin-top:calc(var(--nav) + 1rem)}
 #activity .panel-head {gap:.25rem}
 #find[aria-expanded=true] {color:var(--accent)}
 #search {display:flex; gap:.6rem; align-items:center; padding:.8rem var(--pad) 0}
 #search input {font-size:.94rem}
 .log-item .snippet.sql {-webkit-line-clamp:2}
 @media (max-width:490px) {
+  #offerings table {font-size:.855rem}
+  #offerings thead th:last-child {width:5.8rem}
+  #offerings :is(th, td) {padding-inline:.32rem}
+  .offering-status {padding-inline:.35rem; font-size:.76rem}
   #detail .dialog-head {gap:.4rem}
   #detail-title {font-size:1rem}
   #detail .button {font-size:.8rem; padding-inline:.45rem}
@@ -312,13 +369,14 @@ textarea {width:100%; min-height:4rem; resize:vertical; max-height:24vh}
   #status {gap:.35rem}
 }
 @media (max-width:435px) {
+  #status {min-width:1.7rem}
   .nav-content {gap:.55rem}
   .brand {font-size:1.14rem; gap:.26rem}
   .brand img {width:1.52rem}
   #status svg {display:none}
 }
 @media (max-width:375px) {
-  #status .dot {display:none}
+  #offering-list {max-height:26rem}
   .navbar .brand {font-size:1.02rem}
   .nav-content {gap:.4rem}
 }

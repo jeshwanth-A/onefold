@@ -49,9 +49,10 @@ function toast(text) {
 
 // Each display name produces a stable, locally drawn pixel portrait.
 function portrait(name) {
-  if (['agent','maintainer','onefold'].includes(name)) {
-    const badge = make('span','identity ' + name);
-    badge.append(icon(name));
+  const role = name.toLowerCase();
+  if (['agent','maintainer','onefold'].includes(role)) {
+    const badge = make('span','identity ' + role);
+    badge.append(icon(role));
     return badge;
   }
   const badge = make('span','identity avatar');
