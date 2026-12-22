@@ -14,15 +14,15 @@ load_dotenv()
 
 def get_lastid(tablenames):
     ids = [] 
-    with psycopg.connect(os.environ["DATABASE_URL"],row_factory=dict_row) as conn :
-        for i in tablenames:
-            try : 
+    try : 
+        with psycopg.connect(os.environ["DATABASE_URL"],row_factory=dict_row) as conn :
+            for i in tablenames :
                 response = conn.execute(
                     f"SELECT COALESCE(MAX(id), 0) AS id from {i}"
                 ).fetchone()
-            except psycopg.Error as e :
-                return f"SQL Error: {e}"
-            ids.append(response["id"])
+                ids.append(response["id"])
+    except psycopg.Error as e :
+        return f"SQL Error: {e}"
     return ids
 
 def idchecks(tablenames,lastids,newids):
@@ -101,6 +101,7 @@ def vming(command : str ):
 
 def talky():
     model = "gpt-6.3-astra"
+    model2 = "gpt-6.2-sol"
     a = "low"
     b = "medium"
     c = "xhigh"
@@ -167,9 +168,11 @@ Offerings how they work is, reply like this: {"type": "offerings","command": "po
 *basically you ask offerings in offerings table ok and general process is people give me offers I finalise and update contributions and we discuss in maintainer about it. 
 *and include RETURNING on writes since fetch() calls .fetchall()
 You can hold loop in 3 ways :
-To set trigger to wake, reply like this: {"type":"trigger","tablenames":"x,y,z.."}
-*basically if those tables are updated you will be turned on 
+To set trigger to wake, reply like this: {"type":"trigger","lastids":"a,b,c..","tablenames":"x,y,z.."}
+*basically if those tables are updated you will be turned on and lastids in order of tablenames
 To sleep,reply like this: {"type":"wait","time":"enter seconds to sleep"}
+To mix both you can reply like this: {"type":"triggermixwait","lastids":"a,b,c..","tablenames":"x,y,z..","time":"enter seconds to sleep"}
+*that basically works as or condition even if one passes you will be turned on.
 To stop,reply like this: {"type":"stop"}
 """
     identity = f"""
@@ -207,7 +210,7 @@ You can ask psql command that could include multiple in a command just saying. o
 """
     encoded = None 
     while True : 
-        model_output = ask(sys_prompt,mem,model,c,encoded)
+        model_output = ask(sys_prompt,mem,model2,c,encoded)
         response = json.loads(model_output)
         encoded = None
         record("agent",model_output)
@@ -246,20 +249,53 @@ You can ask psql command that could include multiple in a command just saying. o
             save_to_maintainer("agent",str(response["message"]))
         elif response["type"] == "stop":
             break
-        elif response["type"] == "trigger":
+        elif response["type"] in ("trigger","triggermixwait"):
             tablenames = [t.strip() for t in response["tablenames"].split(",") if t.strip()]
             if not tablenames:
                 record("onefold","no tablenames found")
                 mem += f"no tablenames found"
                 continue
+            """
             lastids = get_lastid(tablenames)
             if isinstance(lastids, str):
                 record("onefold",str(lastids))
                 mem += f"error {lastids}"
                 continue
+            """
+            try:
+                lastids = [int(t.strip()) for t in response.get("lastids","").split(",") if t.strip()]
+            except ValueError:
+                record("onefold", "lastids must be integers")
+                mem += "lastids must be integers"
+                continue            
+            if not lastids : 
+                record("onefold","no lastids found")
+                mem += f"no lastids found"
+                continue
+            if len(lastids) != len(tablenames):
+                record("onefold",f"count of lastids is {len(lastids)} whereas len of tablenames is {len(tablenames)}")
+                mem += f"count of lastids is {len(lastids)} whereas len of tablenames is {len(tablenames)}"
+                continue
+            full_time = 0 
             while True:
+                if response["type"] == "triggermixwait":
+                    timer = int(response["time"])
+                    if timer < 0:
+                        record("onefold","enter a positive time")
+                        mem += f"enter a positive time"
+                        break
+                    if full_time >= timer :
+                        record("onefold",f"woken after {timer} seconds")
+                        mem += f"woken after {timer} seconds"
+                        break
                 time.sleep(10)
-                check = idchecks(tablenames,lastids,get_lastid(tablenames)) 
+                full_time += 10 
+                newids = get_lastid(tablenames)
+                if isinstance(newids, str):
+                    record("onefold",str(newids))
+                    mem += f"error {newids}"
+                    break
+                check = idchecks(tablenames,lastids,newids) 
                 if check : 
                     record("onefold",f"woken as {check} changed")
                     mem += f"woken as {check} changed"
