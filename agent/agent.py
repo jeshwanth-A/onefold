@@ -5,11 +5,32 @@ from pathlib import Path
 import json 
 import os
 import base64
+import time
 import psycopg
 from dotenv import load_dotenv
 from psycopg.rows import dict_row
 
 load_dotenv()
+
+def get_lastid(tablenames):
+    ids = [] 
+    with psycopg.connect(os.environ["DATABASE_URL"],row_factory=dict_row) as conn :
+        for i in tablenames:
+            try : 
+                response = conn.execute(
+                    f"SELECT COALESCE(MAX(id), 0) AS id from {i}"
+                ).fetchone()
+            except psycopg.Error as e :
+                return f"SQL Error: {e}"
+            ids.append(response["id"])
+    return ids
+
+def idchecks(tablenames,lastids,newids):
+    passes = [] 
+    for i in range(len(newids)):
+        if newids[i] > lastids[i]:
+             passes.append(tablenames[i])
+    return passes
 
 def record(author:str, content:str):
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn : 
@@ -77,6 +98,7 @@ def vming(command : str ):
     else :  
         return None, f"returncode:{response.returncode}\nstdout:{response.stdout}\nstderr:{response.stderr}" 
 
+
 def talky():
     model = "gpt-6.3-astra"
     a = "low"
@@ -139,14 +161,17 @@ So basically you can replace memory as you wish, reply like this: {"type": "memo
 * basically memory is replaced by command calls execute add to memory and text .  
 To handoff, reply like this: {"type":"handoff","message":"enter handoff"}. 
 *your handoffs go to handoff table ofc.
-Discussions Read or Reply, reply like this: {"type": "discussions","command": "postgresql command"} 
+Discussions Read or Reply, reply like this: {"type": "discussions","command": "postgresql command"}
 *also new thread = parent_id = NULL, reply = parent_id = target id 
 Offerings how they work is, reply like this: {"type": "offerings","command": "postgresql command"} 
 *basically you ask offerings in offerings table ok and general process is people give me offers I finalise and update contributions and we discuss in maintainer about it. 
 *and include RETURNING on writes since fetch() calls .fetchall()
-And finally to ever stop,reply like this: {"type":"stop"}
+You can hold loop in 3 ways :
+To set trigger to wake, reply like this: {"type":"trigger","tablenames":"x,y,z.."}
+*basically if those tables are updated you will be turned on 
+To sleep,reply like this: {"type":"wait","time":"enter seconds to sleep"}
+To stop,reply like this: {"type":"stop"}
 """
-
     identity = f"""
     You are agent working on part of Onefold. 
 You are meant to work on useful projects autonomous in onefold.services that people can give offerings you can request, discussions you can read and join, handoff's when you cannot or should not do yourself( by handler ) etc.
@@ -156,7 +181,8 @@ You are meant to take decisions so take have liberty all yours.
 Remember that I don't message to your memory directly I add to maintainer so you can fetch there and respond.
 """
     objective = f"""
-    Current project is {project}, You work at {project_location}
+    Current project is {project}, You work at {project_location} and do git manage and push of it.
+    You will be connected to Github project by handler prior.
 This is a demo run to see are things working or not you don't need to do project yet.
 """
 
@@ -210,7 +236,6 @@ You can ask psql command that could include multiple in a command just saying. o
                 parts.append(text)
             if parts : 
                 mem = " ".join(parts)
-
         elif response["type"] == "handoff":
             save_to_handoff("agent",str(response["message"]))
         elif response["type"] in ("discussions", "offerings"):
@@ -221,6 +246,33 @@ You can ask psql command that could include multiple in a command just saying. o
             save_to_maintainer("agent",str(response["message"]))
         elif response["type"] == "stop":
             break
+        elif response["type"] == "trigger":
+            tablenames = [t.strip() for t in response["tablenames"].split(",") if t.strip()]
+            if not tablenames:
+                record("onefold","no tablenames found")
+                mem += f"no tablenames found"
+                continue
+            lastids = get_lastid(tablenames)
+            if isinstance(lastids, str):
+                record("onefold",str(lastids))
+                mem += f"error {lastids}"
+                continue
+            while True:
+                time.sleep(10)
+                check = idchecks(tablenames,lastids,get_lastid(tablenames)) 
+                if check : 
+                    record("onefold",f"woken as {check} changed")
+                    mem += f"woken as {check} changed"
+                    break
+        elif response["type"] == "wait":
+            timer = int(response["time"])
+            if timer < 0:
+                record("onefold","enter a positive time")
+                mem += f"enter a positive time"
+                continue
+            time.sleep(timer)
+            record("onefold",f"woken after {timer} seconds")
+            mem += f"woken after {timer} seconds"
 
 if __name__ == "__main__": 
     a = input("\n0-start_agent\n1-sync_onefold\nenter: ")

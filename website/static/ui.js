@@ -1,4 +1,5 @@
 const drawings = {
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
   mail: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m4 6 8 6 8-6"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
@@ -55,16 +56,48 @@ export async function request(path, options = {}) {
   return {value:await response.json(), etag:response.headers.get('etag')};
 }
 
+let toastTimer;
+export function toast(text) {
+  $('#toast').textContent = text;
+  $('#toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('#toast').hidden = true; }, 3200);
+}
+
 export function copyButton(button, getText) {
   let reset;
+  const label = button.textContent.trim();
+  function show(symbol, message) {
+    button.replaceChildren(icon(symbol));
+    if (label) button.append(make('span', '', message));
+  }
   button.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(getText());
-      button.replaceChildren(icon('check'), 'Copied');
-    } catch {
-      button.textContent = 'Copy unavailable';
-    }
     clearTimeout(reset);
-    reset = setTimeout(() => button.replaceChildren(icon('copy'), 'Copy'), 1500);
+    button.disabled = true;
+    try {
+      const text = getText();
+      if (typeof text === 'string') {
+        await navigator.clipboard.writeText(text);
+      } else {
+        show('refresh', 'Copying…');
+        // Start the clipboard write during the click, even while the feeds load.
+        if (window.ClipboardItem && navigator.clipboard?.write) {
+          const data = text.then(value => new Blob([value], {type:'text/plain'}));
+          await navigator.clipboard.write([new ClipboardItem({'text/plain':data})]);
+        } else {
+          const value = await text;
+          await navigator.clipboard.writeText(value);
+        }
+      }
+      show('check', 'Copied');
+    } catch (error) {
+      show('x', 'Copy failed');
+      if ($('#toast') && !button.closest('dialog')) {
+        toast(error.name === 'Error' ? error.message : 'Couldn’t copy. Check clipboard access and try again.');
+      }
+    } finally {
+      button.disabled = false;
+      reset = setTimeout(() => show('copy', label), 1600);
+    }
   };
 }

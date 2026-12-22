@@ -79,7 +79,10 @@ svg, .icon {flex-shrink: 0; width: 1.125rem; height: 1.125rem; display: block}
 #about i, #about svg {display: none}
 .hero {position:relative; isolation:isolate; overflow:hidden; border-bottom:1px solid var(--line-soft); background:#131416}
 #terrain {position:absolute; right:0; top:0; width:72%; height:100%; pointer-events:none; z-index:-1; mask-image: linear-gradient(90deg, transparent 0%, #0009 23%, black 50%, black 90%, #000a)}
-.project {height:11.3rem; display:flex; flex-direction:column; justify-content:center; gap:.45rem}
+.project {height:11.3rem; display:flex; align-items:center; justify-content:space-between; gap:1rem}
+.project-info {display:grid; gap:.45rem}
+#download-all {border-color:#58504c; box-shadow:0 .2rem .6rem #10111359}
+#download-all svg {color:var(--accent)}
 .project-line {display:flex; align-items:center; gap:1.05rem}
 h1 {font-size:3.55rem; letter-spacing:-.06em; font-weight:640; line-height:1.08}
 .project p {font-size:1.23rem; letter-spacing:-.026em; color:#babbc2; font-weight:420}
@@ -106,8 +109,19 @@ h2 svg, h2 img {color:var(--accent); width:1.4rem; height:1.4rem}
 .empty {padding:2.1rem var(--pad); font-size:.94rem; line-height:1.55; text-align:center; color:var(--muted)}
 .log-item, .comment {display:flex; gap:.95rem; position:relative; min-width:0}
 .log-item {width:100%; text-align:left; align-items:flex-start}
-.log-item:not(:last-child) {padding-bottom:1.65rem}
-.log-item:not(:last-child)::before {content:""; position:absolute; width:1px; background:#37383e; left:1.05rem; top:2.35rem; bottom:.25rem}
+.activity-entry {position:relative; min-width:0}
+.activity-entry:not(:last-child) .log-item {padding-bottom:1.65rem}
+.activity-entry:not(:last-child) .log-item::before {content:""; position:absolute; width:1px; background:#37383e; left:1.05rem; top:2.35rem; bottom:.25rem}
+#copy-all {margin-left:.55rem; gap:.35rem; font-size:.83rem; color:var(--muted)}
+#copy-all:hover {color:var(--ink)}
+.log-item .entry-head, .convo-head {padding-right:1.95rem}
+.log-item .entry-head {flex-wrap:wrap}
+.log-item .kind {overflow-wrap:anywhere; min-width:0}
+.activity-entry .copy-message {position:absolute; right:-.35rem; top:-.14rem; width:1.95rem; min-height:1.95rem; margin:0; border-radius:.4rem}
+.convo-msg .copy-message {top:.25rem; right:.5rem}
+#copy-all svg, .copy-message svg {width:1rem; height:1rem}
+#copy-all:disabled svg {animation:spin 1s linear infinite}
+@keyframes spin {to {transform:rotate(360deg)}}
 .identity {height:2.1rem; width:2.1rem; flex:none; display:grid; place-items:center; border-radius:50%; font-size:.9rem; font-weight:600}
 .identity.agent {color:#ff9d66; background:#422b22}
 .identity.onefold {color:#8fdec9; background:#203934}
@@ -323,7 +337,7 @@ textarea {width:100%; min-height:4rem; resize:vertical; max-height:24vh}
   .actions {gap:1rem}
   .button {padding:.47rem .6rem; font-size:.85rem; min-height:2.15rem}
   .identity {width:1.85rem; height:1.85rem}
-  .log-item:not(:last-child)::before {left:.925rem; top:2.07rem}
+  .activity-entry:not(:last-child) .log-item::before {left:.925rem; top:2.07rem}
   #discussion {max-height:96dvh}
   #thread .depth1 {margin-left:.4rem}
   #thread .depth2 {margin-left:1rem}
@@ -349,12 +363,13 @@ textarea {width:100%; min-height:4rem; resize:vertical; max-height:24vh}
   .actions {gap:.8rem}
   .actions button {font-size:.84rem}
 }
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important; animation:none!important}}
 #activity, #files, #offerings, #contributors {scroll-margin-top:calc(var(--nav) + 1rem)}
 .log.convo-mode {display:flex; flex-direction:column; gap:.75rem; padding:1.15rem var(--pad)}
 .log.convo-mode:has(.empty) {padding:0}
-.convo-msg {display:block; width:fit-content; max-width:88%; text-align:left; background:var(--raised); border:1px solid #303135; border-radius:.85rem .85rem .85rem .22rem; padding:.75rem .95rem}
-button.convo-msg:hover {border-color:#4b4d54; background:#27282d}
+.convo-msg {width:fit-content; max-width:88%; background:var(--raised); border:1px solid #303135; border-radius:.85rem .85rem .85rem .22rem}
+.convo-reader {display:block; width:100%; text-align:left; padding:.75rem .95rem; border-radius:inherit}
+.convo-msg:hover {border-color:#4b4d54; background:#27282d}
 .convo-msg.maintainer {margin-left:auto; background:#28233a; border-color:#413860; border-radius:.85rem .85rem .22rem .85rem}
 .convo-msg.handler {margin-left:auto; background:#2f2619; border-color:#534227; border-radius:.85rem .85rem .22rem .85rem}
 .convo-msg.agent {background:#2a201b; border-color:#4a3327}
@@ -370,6 +385,10 @@ button.convo-msg:hover {border-color:#4b4d54; background:#27282d}
 #search {display:flex; gap:.6rem; align-items:center; padding:.8rem var(--pad) 0}
 #search input {font-size:.94rem}
 @media (max-width:490px) {
+  .project {height:auto; padding-block:1.15rem; align-items:flex-start; flex-direction:column}
+  .project-info {gap:.2rem}
+  #download-all {font-size:.82rem}
+  #copy-all {margin-left:.25rem}
   #offerings table, #contributors table {font-size:.855rem}
   #contributors :is(th, td) {padding-inline:.32rem}
   .offering-status {padding-inline:.35rem; font-size:.76rem}
@@ -422,6 +441,8 @@ button.convo-msg:hover {border-color:#4b4d54; background:#27282d}
   .nav-content {gap:.4rem}
 }
 @media (max-width:350px) {
+  #copy-all span {display:none}
+  #copy-all {width:2rem; margin-left:0}
   .user-picker span {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
   .filters button {font-size:.75rem; padding-inline:0}
 }

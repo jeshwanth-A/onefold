@@ -52,8 +52,13 @@
   <div class="hero">
     <canvas id="terrain" aria-hidden="true"></canvas>
     <div class="wrap project">
-      <div class="project-line"><h1>MUB</h1><span class="demo">Demo</span></div>
-      <p>Most Useful Benchmark</p>
+      <div class="project-info">
+        <div class="project-line"><h1>MUB</h1><span class="demo">Demo</span></div>
+        <p>Most Useful Benchmark</p>
+      </div>
+      <button class="button" id="download-all" title="Download all public project records, including earlier activity">
+        <i data-icon="download"></i><span>Download All as PDF</span>
+      </button>
     </div>
   </div>
   <div class="wrap">
@@ -62,6 +67,9 @@
       <section id="activity" class="panel">
         <div class="panel-head">
           <h2><i data-icon="pulse"></i>Activity</h2>
+          <button class="subtle" id="copy-all" title="Copy all activity across every tab, including earlier entries" aria-label="Copy all activity">
+            <i data-icon="copy"></i><span>Copy all</span>
+          </button>
           <div class="grow"></div>
           <button class="icon-button" id="find" aria-label="Search activity" aria-expanded="false" aria-controls="search" title="Search activity"><i data-icon="search"></i></button>
           <button class="icon-button" id="expand" aria-label="Expand activity" title="Expand activity" aria-pressed="false"><i data-icon="expand"></i></button>

@@ -2,6 +2,7 @@ import {$, make, icon, request, copyButton} from './ui.js';
 import {showDiscussions} from './discussions.js';
 import {loadOfferings} from './offerings.js';
 import {loadContributors} from './contributors.js';
+import {allActivityText, downloadProject} from './export.js';
 
 const POLL_INTERVAL_MS = 5000;
 let filter = '', search = '', limit = 50, previousLog;
@@ -39,6 +40,8 @@ document.querySelectorAll('dialog').forEach(dialog => {
   });
 });
 $('#about').onclick = () => $('#about-dialog').showModal();
+$('#download-all').onclick = downloadProject;
+copyButton($('#copy-all'), allActivityText);
 
 const names = {agent:'Agent', onefold:'Onefold', handler:'Handler', maintainer:'Maintainer'};
 const chats = {
@@ -99,9 +102,20 @@ function localTime(value) {
   time.textContent = day + d.toLocaleTimeString('en-GB',{hour12:false});
   return time;
 }
+function activityEntry(row, button, variant = '') {
+  const item = make('div', 'activity-entry ' + variant);
+  item.dataset.key = row.source + '-' + row.id;
+  button.onclick = () => showDetails(row);
+  const copy = make('button', 'icon-button copy-message');
+  copy.title = 'Copy message';
+  copy.setAttribute('aria-label', 'Copy message from ' + row.author + ' #' + row.id);
+  copy.append(icon('copy'));
+  copyButton(copy, () => row.content);
+  item.append(button, copy);
+  return item;
+}
 function logEntry(row, event) {
   const button = make('button','log-item');
-  button.dataset.key = (row.source || 'activity') + '-' + row.id;
   button.title = 'Open activity details';
   const role = Object.hasOwn(names, row.author) ? row.author : 'onefold';
   const badge = make('span','identity ' + role);
@@ -128,15 +142,12 @@ function logEntry(row, event) {
   }
   body.append(header, text);
   button.append(badge,body);
-  button.onclick = () => showDetails(row);
-  return button;
+  return activityEntry(row, button);
 }
 function chatEntry(row) {
   const role = (row.author || '').trim().toLowerCase();
   const variant = Object.hasOwn(names, role) ? role : 'other';
-  const card = make('button', 'convo-msg ' + variant);
-  card.type = 'button';
-  card.dataset.key = row.source + '-' + row.id;
+  const card = make('button', 'convo-reader');
   card.title = 'Open ' + chats[row.source].label.toLowerCase() + ' details';
   const head = make('span', 'convo-head');
   const authorLabel = names[role] || row.author || 'Unknown';
@@ -144,8 +155,7 @@ function chatEntry(row) {
   time.textContent = '#' + row.id + ' · ' + time.textContent;
   head.append(make('span', 'convo-author', authorLabel), time);
   card.append(head, make('span', 'convo-text', row.content || ''));
-  card.onclick = () => showDetails(row);
-  return card;
+  return activityEntry(row, card, 'convo-msg ' + variant);
 }
 let detailVersion = 0;
 async function showDetails(row) {
@@ -199,7 +209,8 @@ function renderLog(data) {
 
   const anchor = !isConvo && scroll.scrollTop > 12 ? [...list.children].find(el => el.getBoundingClientRect().bottom > scroll.getBoundingClientRect().top) : null;
   const oldTop = anchor?.getBoundingClientRect().top;
-  const oldFocus = document.activeElement?.dataset.key;
+  const focused = document.activeElement;
+  const oldFocus = focused.closest('.activity-entry')?.dataset.key;
   const rows = [];
   if (isConvo) {
     const ordered = [...data.activity].sort((a,b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
@@ -224,7 +235,10 @@ function renderLog(data) {
     const match = anchor && rows.find(node => node.dataset.key === anchor.dataset.key);
     if (match) scroll.scrollTop += match.getBoundingClientRect().top - oldTop;
   }
-  if (oldFocus) rows.find(node => node.dataset.key === oldFocus)?.focus({preventScroll:true});
+  if (oldFocus) {
+    const item = rows.find(node => node.dataset.key === oldFocus);
+    item?.querySelector(focused.matches('.copy-message') ? '.copy-message' : 'button')?.focus({preventScroll:true});
+  }
   $('#more-activity').hidden = !data.more || limit >= 2000;
 }
 $('.filters').onclick = e => {

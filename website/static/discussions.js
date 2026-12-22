@@ -1,4 +1,4 @@
-import {$, make, icon, request} from './ui.js';
+import {$, make, icon, request, toast} from './ui.js';
 import {userSelect} from './user.js';
 
 const dialog = $('#discussion');
@@ -6,7 +6,7 @@ const thread = $('#thread');
 const form = $('#composer');
 const message = $('#message');
 const send = $('#send');
-let posts = [], byId = new Map(), childrenByParent = new Map(), roots = [], snapshot, current, target, toastTimer;
+let posts = [], byId = new Map(), childrenByParent = new Map(), roots = [], snapshot, current, target;
 const drafts = new Map();
 let activeDraft;
 const pending = new Set();
@@ -41,13 +41,6 @@ const postComment = data => request('/discuss', {
 const likeComment = id => request('/discussions/like?' + new URLSearchParams({target_id:id}), {
   method:'POST',
 });
-function toast(text) {
-  $('#toast').textContent = text;
-  $('#toast').hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $('#toast').hidden = true; },2600);
-}
-
 // Each display name produces a stable, locally drawn pixel portrait.
 function portrait(name) {
   const role = name.toLowerCase();
