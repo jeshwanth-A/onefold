@@ -2,6 +2,7 @@ import {$, make, icon, request, copyButton} from './ui.js';
 import {showDiscussions} from './discussions.js';
 import {loadOfferings} from './offerings.js';
 import {loadContributors} from './contributors.js';
+import {loadFiles} from './files.js';
 import {allActivityText, downloadProject} from './export.js';
 
 const POLL_INTERVAL_MS = 5000;
@@ -357,6 +358,7 @@ async function poll(force = false) {
   await Promise.all([
     loadFeed(generation),
     loadOfferings().then(() => loadContributors()),
+    loadFiles(),
   ]);
   polling = false;
   if (queued) {

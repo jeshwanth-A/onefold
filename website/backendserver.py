@@ -7,12 +7,66 @@ from dotenv import load_dotenv
 import psycopg 
 from psycopg.rows import dict_row
 import os
+import json
 from pydantic import BaseModel
+from urllib.request import Request,urlopen
+from urllib.error import HTTPError
     
 load_dotenv(Path(__file__).resolve().parent.parent / ".env", interpolate=False)
 STATIC = Path(__file__).resolve().parent / "static"
 app = FastAPI()
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+listcache = {}
+
+@app.get("/files")
+def list_files():
+    last_etag = None
+    if listcache : 
+        last_etag = listcache["last_etag"] 
+    headers = {
+        "Authorization" : f"Bearer {os.environ["GITHUB_TOKEN"]}"
+    }
+    if last_etag is not None : 
+        headers["If-None-Match"] = last_etag
+    GITHUB_TREE_URL = "https://api.github.com/repos/onefoldprojects/mub/git/trees/main?recursive=1"
+    try : 
+        with urlopen(Request(GITHUB_TREE_URL,headers=headers), timeout = 10) as res : 
+            data = json.loads(res.read())
+            etag = res.headers.get("ETag")
+            listcache["last_etag"] = etag
+            listcache ["data"] = data
+        return {"files": [{"path":items["path"],"size":items["size"]} for items in data["tree"] if items["type"] == "blob"]}
+    except HTTPError as e:
+        if e.code == 304:
+            data = listcache["data"]
+            return {"files": [{"path":items["path"],"size":items["size"]} for items in data["tree"] if items["type"] == "blob"]}
+        raise
+
+cache = {} 
+@app.get("/file")
+def get_file(file_path:str):
+    last_etag = None
+    if file_path in cache : 
+        last_etag = cache[file_path][0]
+    real_path = f"https://api.github.com/repos/onefoldprojects/mub/contents/{file_path}?ref=main"
+    headers = {
+        "Authorization" : f"Bearer {os.environ["GITHUB_TOKEN"]}",
+        "Accept": "application/vnd.github.raw+json",
+    }
+    if last_etag is not None:
+        headers["If-None-Match"] = last_etag
+    try : 
+        with urlopen(Request(real_path,headers=headers), timeout = 10) as res : 
+            data =res.read()
+            text = data.decode("utf-8")
+            etag = res.headers.get("ETag")
+            cache[file_path] = [etag,text,len(data)]
+            return {"content":text,"size":len(data)}
+    except HTTPError as e:
+        if e.code == 304:
+            return {"content":cache[file_path][1],"size":cache[file_path][2]}
+        raise
 
 @app.get("/")
 @app.get("/mub")

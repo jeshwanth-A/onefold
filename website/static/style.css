@@ -150,7 +150,6 @@ code {font-size:.88em; color:#dcdee6; background:#26272c; border:1px solid #393b
 .folder-path {color:var(--muted); font-size:.875rem}
 #file-list {max-height:17.5rem}
 #files .panel-head, #offerings .panel-head, #contributors .panel-head {min-height:4rem}
-#files .panel-head {border-bottom:none}
 #offering-list {container-type:inline-size; max-height:24rem}
 #contributor-list {max-height:20rem}
 #offerings table, #contributors table {width:100%; border-spacing:0; table-layout:fixed; text-align:left; font-size:.92rem; line-height:1.5}
@@ -192,10 +191,12 @@ code {font-size:.88em; color:#dcdee6; background:#26272c; border:1px solid #393b
 #offerings .form-actions button {flex-shrink:0}
 #offer-confirmation .form-actions {flex-wrap:wrap; gap:.5rem}
 #offer-confirmation p {color:var(--body); line-height:1.5}
-#offer-error, #offering-error, #contributor-error {font-size:.9rem; color:#ffad8a}
-#offering-error, #contributor-error {padding:.85rem var(--pad)}
-.file-row {display:flex; padding:.96rem var(--pad); gap:.75rem; align-items:center; color:var(--muted); font-size:.9rem}
+#offer-error, #offering-error, #contributor-error, #files-error {font-size:.9rem; color:#ffad8a}
+#offering-error, #contributor-error, #files-error {padding:.85rem var(--pad)}
+.file-row {display:flex; width:100%; text-align:left; padding:.96rem var(--pad); gap:.75rem; align-items:center; color:var(--muted); font-size:.9rem}
+.file-row + .file-row {border-top:1px solid var(--line-soft)}
 .file-row span:first-of-type {flex:1; word-break:break-word; color:var(--body); font-size:1rem}
+.file-row .folder-path {text-align:right; overflow-wrap:anywhere}
 .file-row svg:last-child {width:1rem; height:1rem}
 #files .empty {padding-block:1rem}
 .comment {padding:1.36rem 0; border-bottom:1px solid var(--line-soft)}
@@ -224,7 +225,8 @@ dialog::backdrop {background:#060708bf; backdrop-filter:blur(4px)}
 .dialog-head {justify-content:space-between; flex-shrink:0; min-height:4.3rem}
 .about-body {padding:var(--pad); overflow:auto}
 .about-body p {color:var(--body); line-height:1.6; margin-bottom:1.1rem}
-#detail {width:min(94vw,62rem)}
+#detail, #file-viewer {width:min(94vw,62rem)}
+#file-viewer-title {font-family:var(--mono); font-size:.98rem; overflow-wrap:anywhere}
 .detail-info {color:var(--muted); font-size:.875rem; margin:1.1rem var(--pad)}
 .detail-content {padding:1.15rem; margin:0 var(--pad) var(--pad); background:var(--page); white-space:pre-wrap; overflow-wrap:anywhere; font-size:.93rem; border-radius:.6rem; line-height:1.65}
 #discussion {width:min(94vw,43rem)}

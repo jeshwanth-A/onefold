@@ -137,11 +137,12 @@
           </table>
         </div>
       </section>
-      <section id="files" class="panel">
+      <section id="files" class="panel" aria-labelledby="files-title">
         <div class="panel-head">
-          <h2><i data-icon="folder"></i>Files</h2>
-          <div class="grow"></div><span class="soon">Coming soon</span>
+          <h2 id="files-title"><i data-icon="folder"></i>Files <span class="count" id="file-count" hidden></span></h2>
         </div>
+        <p id="files-error" role="status" hidden></p>
+        <div id="file-list" class="scroll"><p class="empty">Loading files…</p></div>
       </section>
       <section id="discussions" class="panel">
         <div class="panel-head">
@@ -190,6 +191,16 @@
   </div>
   <div class="detail-info"></div>
   <pre class="detail-content scroll"></pre>
+</dialog>
+<dialog id="file-viewer" aria-labelledby="file-viewer-title">
+  <div class="dialog-head">
+    <h2 id="file-viewer-title">File</h2>
+    <div class="grow"></div>
+    <button id="file-copy" class="button" disabled><i data-icon="copy"></i>Copy</button>
+    <button class="icon-button close" aria-label="Close"><i data-icon="x"></i></button>
+  </div>
+  <div id="file-viewer-meta" class="detail-info"></div>
+  <pre id="file-viewer-content" class="detail-content scroll"></pre>
 </dialog>
 <dialog id="discussion" aria-labelledby="discussion-title">
   <div class="dialog-head">
