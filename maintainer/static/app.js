@@ -1,7 +1,9 @@
 const REFRESH_MS = 5000;
 const $ = selector => document.querySelector(selector);
 
-const snapshots = { convo: null, handle: null, offers: null };
+const snapshots = { convo: null, handle: null, offers: null, users: null };
+const contributor = $("#contrib-user");
+const saveContribution = $('#form-contrib button[type="submit"]');
 let refreshing = false;
 
 function el(tag, className, text) {
@@ -116,14 +118,31 @@ function renderOffers(rows) {
     if (row.request) btn.append(el("span", "offer-request", row.request));
     btn.append(el("p", "entry-body", row.message || ""));
     btn.addEventListener("click", () => {
-      $("#contrib-user").value = row.user_name || "";
+      if (contributor.disabled || !row.user_name) return;
+      contributor.value = row.user_name;
+      if (!contributor.value) {
+        setFeedback("#msg-contrib", "Username unavailable. Refresh and try again.", "err");
+        return;
+      }
       const offering = $("#contrib-offering");
       (offering.value ? $("#contrib-content") : offering).focus();
-      setFeedback("#msg-contrib", `Selected ${row.user_name || "user"}`);
+      setFeedback("#msg-contrib", "");
     });
     fragment.append(btn);
   }
   list.replaceChildren(fragment);
+}
+
+function renderUsers(rows) {
+  const names = rows?.map(row => row.user_name).filter(Boolean).sort((a, b) => a.localeCompare(b)) || [];
+  const serialized = JSON.stringify(rows ? names : null);
+  if (snapshots.users === serialized || $("#contrib-offering").disabled) return;
+  snapshots.users = serialized;
+  const selected = contributor.value;
+  const placeholder = !rows ? "Can’t load users" : names.length ? "Select username" : "No users yet";
+  contributor.replaceChildren(new Option(placeholder, ""), ...names.map(name => new Option(name, name)));
+  if (names.includes(selected)) contributor.value = selected;
+  contributor.disabled = saveContribution.disabled = !names.length;
 }
 
 function renderError(listId, key, message) {
@@ -136,10 +155,11 @@ async function refresh() {
   refreshing = true;
   $("#refresh").disabled = true;
 
-  const [convo, handle, offers] = await Promise.allSettled([
+  const [convo, handle, offers, users] = await Promise.allSettled([
     fetchJson("/convo"),
     fetchJson("/gethandle?limit=200"),
     fetchJson("/offers"),
+    fetchJson("/users"),
   ]);
 
   let failed = 0;
@@ -164,6 +184,9 @@ async function refresh() {
     failed += 1;
     renderError("#list-offers", "offers", offers.reason.message);
   }
+
+  if (users.status === "rejected") failed += 1;
+  renderUsers(users.value);
 
   const stamp = new Date().toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
   if (failed) setSync("error", `Error · ${stamp}`);
@@ -218,6 +241,7 @@ function bindQueryComposer({ formId, inputId, msgId, url, param }) {
 bindCtrlEnter("#input-convo", "#form-convo");
 bindCtrlEnter("#input-handle", "#form-handle");
 bindCtrlEnter("#contrib-content", "#form-contrib");
+$("#form-contrib").addEventListener("input", () => setFeedback("#msg-contrib", ""));
 
 bindQueryComposer({
   formId: "#form-convo",
@@ -238,12 +262,11 @@ bindQueryComposer({
 $("#form-contrib").addEventListener("submit", async event => {
   event.preventDefault();
   const offeringInput = $("#contrib-offering");
-  const userInput = $("#contrib-user");
+  if (contributor.disabled) return;
   const contentInput = $("#contrib-content");
-  const button = event.currentTarget.querySelector('button[type="submit"]');
 
   const offerings_id = Number.parseInt(offeringInput.value, 10);
-  const user_name = userInput.value.trim();
+  const user_name = contributor.value;
   const content = contentInput.value.trim();
 
   if (!Number.isInteger(offerings_id) || offerings_id < 1 || !user_name || !content) {
@@ -252,9 +275,9 @@ $("#form-contrib").addEventListener("submit", async event => {
   }
 
   offeringInput.disabled = true;
-  userInput.disabled = true;
+  contributor.disabled = true;
   contentInput.disabled = true;
-  button.disabled = true;
+  saveContribution.disabled = true;
   setFeedback("#msg-contrib", "Saving…");
   try {
     await fetchJson("/contributions", {
@@ -263,16 +286,16 @@ $("#form-contrib").addEventListener("submit", async event => {
       body: JSON.stringify({ offerings_id, user_name, content }),
     });
     offeringInput.value = "";
-    userInput.value = "";
+    contributor.value = "";
     contentInput.value = "";
     setFeedback("#msg-contrib", "Saved", "ok");
   } catch (error) {
     setFeedback("#msg-contrib", error.message, "err");
   } finally {
     offeringInput.disabled = false;
-    userInput.disabled = false;
+    contributor.disabled = false;
     contentInput.disabled = false;
-    button.disabled = false;
+    saveContribution.disabled = false;
   }
 });
 

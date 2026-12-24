@@ -11,13 +11,51 @@ import json
 from pydantic import BaseModel
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError
+from fastapi import Cookie, Depends, HTTPException
+from hashlib import sha256
+from fastapi import Response
+from secrets import token_urlsafe
+from fastapi import Header
+from google.auth.exceptions import GoogleAuthError, TransportError
+from google.auth.transport.requests import Request as GoogleRequest
+from google.oauth2 import id_token
+
+class GoogleLogin(BaseModel):
+    credential: str
     
 load_dotenv(Path(__file__).resolve().parent.parent / ".env", interpolate=False)
 STATIC = Path(__file__).resolve().parent / "static"
 app = FastAPI()
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
+def load_user(session: str | None = Cookie(default=None)):
+    if not session:
+        raise HTTPException(401, "Please sign in")
+    token_hash = sha256(session.encode()).hexdigest()
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+        user = conn.execute("""
+            select u.id,u.user_name,u.google_sub,u.email,u.role,u.created_at from sessions s left join users u on u.id = s.user_id 
+            where s.token_hash = %s and s.expires_at > NOW()
+        """,(token_hash,) 
+        ).fetchone()
+    if user is None : 
+        raise HTTPException(401, "Please sign in")
+    return user 
+
+@app.get("/")
+@app.get("/mub")
+def home():
+    return FileResponse(STATIC / "index.html")
+
 listcache = {}
+
+@app.get("/me")
+def me(user: dict = Depends(load_user)):
+    return {
+        "id": user["id"],
+        "user_name": user["user_name"],
+        "role": user["role"]
+    }
 
 @app.get("/files")
 def list_files():
@@ -68,23 +106,16 @@ def get_file(file_path:str):
             return {"content":cache[file_path][1],"size":cache[file_path][2]}
         raise
 
-@app.get("/")
-@app.get("/mub")
-def home():
-    return FileResponse(STATIC / "index.html")
-
 class NewPost(BaseModel):  
-    user_name : str
     message : str
     parent_id : int | None = None 
 
 class inboxPost(BaseModel):
-    from_user : str 
-    to_user : str 
+    to_user : int | None = None 
+    receiver_name : str | None = None 
     message : str 
 
 class offerPost(BaseModel): 
-    user_name : str
     request : str
     message : str 
 
@@ -104,20 +135,20 @@ def get_activity(author:str | None = None, limit :int = 50):
 
 @app.post("/discuss")
 # could be post or reply
-def post_discussion(post:NewPost):
+def post_discussion(post:NewPost,user: dict = Depends(load_user)):
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
-            return conn.execute("""
-                insert into discussions (parent_id,user_name,message) values (%s,%s,%s) returning *
-                """,(post.parent_id,post.user_name,post.message)
-            ).fetchone() 
+        return conn.execute("""
+            insert into discussions (parent_id,user_id,user_name,message) values (%s,%s,%s,%s) returning *
+            """,(post.parent_id,user["id"],user["user_name"],post.message)
+        ).fetchone() 
 
 @app.post("/discussions/like")
-def like_discussion(target_id:int):
+def like_discussion(target_id:int,user: dict = Depends(load_user)):
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
-            return conn.execute("""
-                update discussions set likes = likes + 1 where id = %s returning likes
-                """,(target_id,)
-            ).fetchone() 
+        return conn.execute("""
+            update discussions set likes = likes + 1 where id = %s returning likes
+            """,(target_id,)
+        ).fetchone() 
 
 @app.get("/discussions")
 def get_discussion():
@@ -160,26 +191,127 @@ def get_offerings():
         ).fetchall()
 
 @app.post("/offers")
-def post_offers(post:offerPost):
+def post_offers(post:offerPost,user: dict = Depends(load_user)):
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn : 
         conn.execute("""
-            insert into offers (user_name,request,message) values (%s,%s,%s)
-        """,(post.user_name,post.request,post.message)
+            insert into offers (user_id,user_name,request,message) values (%s,%s,%s,%s)
+        """,(user["id"],user["user_name"],post.request,post.message)
         )
 
 @app.post("/postinbox")
-def get_inbox(post:inboxPost):
+def post_inbox(post:inboxPost,user: dict = Depends(load_user)):
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+        if user["role"] != "maintainer":
+            m = conn.execute(
+                "select id, user_name from users where role = 'maintainer'"
+            ).fetchone()
+            if m is None:
+                raise HTTPException(503, "Maintainer unavailable")
+            to_user = m["id"]
+            receiver_name = m["user_name"]
+        else:
+            if post.to_user is None or not post.receiver_name:
+                raise HTTPException(400, "Recipient required")
+            to_user = post.to_user
+            receiver_name = post.receiver_name
         return conn.execute("""
-            insert into inbox (from_user,to_user,message) values (%s,%s,%s) returning *
-            """,(post.from_user,post.to_user,post.message)
+            insert into inbox (from_user,user_name,to_user,receiver_name,message) values (%s,%s,%s,%s,%s) returning *
+            """,(user["id"],user["user_name"],to_user,receiver_name,post.message)
         ).fetchone() 
 
+
 @app.get("/getinbox")
-def getinbox(user : str):
+def getinbox(user: dict = Depends(load_user)):
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
         return conn.execute("""
             select * from inbox where from_user = %s or to_user = %s order by id desc
-        """,(user,user)
+        """,(user["id"],user["id"])
         ).fetchall()
+
+@app.get("/usernamecheck")
+def username_check(user_name:str):
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+        return conn.execute("""
+            select user_name from users where user_name = %s  
+        """,(user_name.strip(),)
+        ).fetchone()
+
+@app.post("/login")
+def login(body: GoogleLogin, response: Response,user_name:str | None = None, origin: str = Header(),session: str | None = Cookie(default=None)):
+
+    if origin != os.environ["APP_ORIGIN"]:
+        raise HTTPException(403, "Invalid origin")
+
+    try:
+        g = id_token.verify_oauth2_token(
+            body.credential,
+            GoogleRequest(),
+            os.environ["GOOGLE_CLIENT_ID"]
+        )
+    except TransportError:
+        raise HTTPException(503, "Google temporarily unavailable")
+    except (ValueError, GoogleAuthError):
+        raise HTTPException(401, "Invalid Google token")
+
+    if not g.get("sub") or not g.get("email") or not g.get("email_verified"):
+        raise HTTPException(401, "Verified Google account required")
+    
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :
+        
+        user_id = conn.execute("""
+            select id,user_name from users where google_sub = %s
+        """,(g["sub"],)
+        ).fetchone()
+        
+        if user_id is None:
+            if not user_name or not user_name.strip():
+                return {"response":"signup"}
+            try : 
+                user_id = conn.execute("""
+                        insert into users (google_sub,user_name,email) 
+                        values (%s,%s,%s)
+                        returning id
+                    """,(g["sub"],user_name.strip(),g["email"])
+                    ).fetchone()
+            except psycopg.errors.UniqueViolation:
+                raise HTTPException(409, "Email or Name already linked to another account")
+        
+        if session : 
+            token_hash = sha256(session.encode()).hexdigest()
+            conn.execute("""
+                DELETE FROM sessions WHERE token_hash = %s
+            """,(token_hash,)
+            )
+
+        token = token_urlsafe(32)
+        token_hash = sha256(token.encode()).hexdigest()
+
+        response.set_cookie(
+        key="session",
+        value=token,
+        max_age=30 * 86400,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        path="/"
+    )
+        conn.execute("""
+            insert into sessions (user_id,token_hash,expires_at) values (%s,%s,NOW() + INTERVAL '30 days')
+        """,(user_id["id"],token_hash)
+        )
+
+    return {"message": "Logged in"}
+
+@app.post("/logout")
+def logout(response:Response,session: str | None = Cookie(default=None)):
+    if session : 
+        token_hash = sha256(session.encode()).hexdigest()
+        with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+            conn.execute("""
+            DELETE FROM sessions WHERE token_hash = %s
+        """,(token_hash,)
+        )
+    response.delete_cookie("session", path="/", secure=True, httponly=True)
+    return {"message": "Logged out"}
+
 

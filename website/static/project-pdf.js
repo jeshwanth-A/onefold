@@ -5,12 +5,13 @@ const sections = {
   activity:'Activity', handoffs:'Handoffs', convo:'Conversation',
   discussions:'Discussions', offerings:'Offerings', contributions:'Contributions',
 };
-const ink = '#20232b', muted = '#596271', accent = '#a53e13';
+const ink = '#20232b', muted = '#596271', accent = '#31634f';
 const margin = 46;
 const date = value => new Date(value).toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
 
 function record(feed, row, offerings) {
-  const detail = [row.author || row.user_name, '#' + row.id, date(row.created_at)];
+  const author = row.author?.toLowerCase() === 'onefold' ? 'System' : row.author;
+  const detail = [author || row.user_name, '#' + row.id, date(row.created_at)];
   let text = row.content;
   if (feed === 'discussions') {
     if (row.parent_id != null) detail.push('Reply to #' + row.parent_id);
@@ -105,7 +106,7 @@ async function createPDF({project, title, generated, feeds}) {
     if (doc.y > doc.page.margins.top) doc.y += 18;
     doc.outline.addItem(label, {top:doc.y - 10});
     const top = doc.y;
-    doc.rect(margin, top, 3, 16).fill('#ef7538');
+    doc.rect(margin, top, 3, 16).fill('#669a81');
     doc.font('Helvetica-Bold').fontSize(15).fillColor(ink).text(label, margin + 10, top + 1);
     const count = rows.length.toLocaleString('en-US');
     doc.font('Helvetica').fontSize(11).fillColor(muted);

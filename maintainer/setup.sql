@@ -19,10 +19,20 @@ CREATE TABLE maintainer (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE users (
+    id BIGSERIAL PRIMARY KEY,
+    user_name TEXT UNIQUE NOT NUll,
+    google_sub TEXT UNIQUE NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    role TEXT NOT NULL DEFAULT 'user',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE discussions (
     id BIGSERIAL PRIMARY KEY,
     parent_id BIGINT,
-    user_name TEXT NOT NULL,
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    user_name TEXT NOT NULL REFERENCES users(user_name),
     message TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     likes INTEGER NOT NULL DEFAULT 0 CHECK (likes >= 0)
@@ -48,14 +58,16 @@ CREATE TABLE offerings (
 CREATE TABLE contributions (
 	id BIGSERIAL PRIMARY KEY,
 	offerings_id BIGINT NOT NULL REFERENCES offerings(id),
-	user_name TEXT NOT NULL,
+	user_id BIGINT NOT NULL REFERENCES users(id),
+    user_name TEXT NOT NULL REFERENCES users(user_name),
 	content TEXT NOT NULL,
 	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE offers (
     id BIGSERIAL PRIMARY KEY,
-    user_name TEXT NOT NULL,
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    user_name TEXT NOT NULL REFERENCES users(user_name),
     request TEXT NOT NULL,
     message TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -63,8 +75,27 @@ CREATE TABLE offers (
 
 CREATE TABLE inbox (
     id BIGSERIAL PRIMARY KEY,
-    from_user TEXT NOT NULL,
-    to_user TEXT NOT NULL,
+    from_user BIGINT NOT NULL REFERENCES users(id),
+    user_name TEXT NOT NULL REFERENCES users(user_name),
+    to_user BIGINT NOT NULL REFERENCES users(id),
+    receiver_name TEXT NOT NULL REFERENCES users(user_name),
     message TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE sessions (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    token_hash TEXT UNIQUE NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE memberships (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    type TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ends_on TIMESTAMPTZ NOT NULL
 );

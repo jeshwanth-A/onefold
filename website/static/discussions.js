@@ -1,15 +1,10 @@
-import {$, make, icon, request, toast} from './ui.js';
-import {userSelect} from './user.js';
+import {$, make, icon, request, toast, identity, showIssue} from './ui.js';
+import {accountChanges, requireAccount, sessionExpired} from './user.js';
 
-const dialog = $('#discussion');
-const thread = $('#thread');
-const form = $('#composer');
-const message = $('#message');
-const send = $('#send');
-let posts = [], byId = new Map(), childrenByParent = new Map(), roots = [], snapshot, current, target;
-const drafts = new Map();
-let activeDraft;
-const pending = new Set();
+const dialog=$('#discussion'),list=$('#discussion-rows'),composer=$('#composer'),message=$('#message');
+let posts=[],byId=new Map(),childrenByParent=new Map(),roots=[],snapshot,version=0;
+const expanded=new Set(),drafts=new Map(),pending=new Set();
+let activeReply=null, authorId;
 const isRoot = post => post.parent_id == null || !byId.has(post.parent_id);
 function flattenReplies(root) {
   const result = [];
@@ -28,7 +23,7 @@ function flattenReplies(root) {
   walk(root.id, 1);
   return result;
 }
-const likeKey = post => 'onefold-like-' + post.id + '-' + post.created_at + '-' + userSelect.value;
+const likeKey = post => 'onefold-like-' + post.id + '-' + post.created_at + '-' + authorId;
 const remember = (key, value) => {
   try { localStorage.setItem(key, value); } catch { /* Storage disabled */ }
 };
@@ -41,50 +36,9 @@ const postComment = data => request('/discuss', {
 const likeComment = id => request('/discussions/like?' + new URLSearchParams({target_id:id}), {
   method:'POST',
 });
-// Each display name produces a stable, locally drawn pixel portrait.
-function portrait(name) {
-  const role = name.toLowerCase();
-  if (['agent','maintainer','onefold'].includes(role)) {
-    const badge = make('span','identity ' + role);
-    badge.append(icon(role));
-    return badge;
-  }
-  const badge = make('span','identity avatar');
-  let seed = 5381;
-  for (const char of name) seed = (seed*33 ^ char.charCodeAt(0)) >>> 0;
-  const palette = [
-    ['#4b3350','#eface4'], ['#28443b','#8adab8'], ['#40335a','#c1a6fd'],
-    ['#483927','#f6c687'], ['#2b3e55','#94c6fa'], ['#513334','#ffaaa1']
-  ];
-  const [base, color] = palette[seed%palette.length];
-  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('viewBox','0 0 14 14');
-  svg.setAttribute('aria-hidden','true');
-  let path = '';
-  const pattern = ['0010','0111','1111','1011','1111','0100','1010'];
-  for (let y=0;y<7;y++) for (let x=0;x<4;x++) {
-    const bit = (seed >> ((y*4+x)%19)) & 1;
-    const pixel = (y<2 || y>4 || x===0) ? bit : Number(pattern[y][x]);
-    if (pixel) path += 'M'+(3+x)+' '+(3+y)+'h1v1h-1ZM'+(10-x)+' '+(3+y)+'h1v1h-1Z';
-  }
-  svg.innerHTML = '<circle cx="7" cy="7" r="7" fill="'+base+'"/><path d="'+path+'" fill="'+color+'"/>';
-  badge.append(svg);
-  return badge;
-}
-
-function stamp(value) {
-  const d = new Date(value);
-  const el = make('time');
-  el.dateTime = value;
-  el.title = d.toLocaleString();
-  const today = d.toDateString() === new Date().toDateString();
-  el.textContent = today ? d.toLocaleTimeString('en-GB') :
-    d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined});
-  return el;
-}
 
 function applyLike(post) {
-  const liked = saved(likeKey(post)) === '1';
+  const liked = !!authorId && saved(likeKey(post)) === '1';
   for (const button of document.querySelectorAll('[data-like="' + post.id + '"]')) {
     button.classList.toggle('liked', liked);
     button.setAttribute('aria-pressed',liked);
@@ -93,8 +47,11 @@ function applyLike(post) {
     button.disabled = pending.has(post.id) || liked;
   }
 }
-userSelect.addEventListener('change', () => roots.forEach(applyLike));
+
 async function like(post) {
+  const user = await requireAccount('Sign in to like this post.');
+  if (!user) return;
+  authorId = user.id;
   const key = likeKey(post);
   if (pending.has(post.id) || saved(key) === '1') return;
   pending.add(post.id);
@@ -103,154 +60,210 @@ async function like(post) {
     const {value} = await likeComment(post.id);
     remember(key,'1');
     post.likes = value.likes;
-    document.dispatchEvent(new Event('discussion-saved'));
+    loadDiscussions();
   } catch (error) {
-    if (dialog.open) $('#form-error').textContent = error.message;
-    else toast(error.message);
+    if (!sessionExpired(error)) toast(error.message);
   } finally {
     pending.delete(post.id);
     applyLike(post);
   }
 }
 
-function comment(post, depth) {
-  const inThread = depth !== undefined;
-  const item = make('article','comment' + (inThread ? ' depth' + Math.min(depth,3) : ''));
-  item.dataset.id = post.id;
-  const body = make('div','entry-body');
-  const header = make('div','entry-head');
-  header.append(make('span','author',post.user_name),stamp(post.created_at));
-  const actions = make('div','actions');
-  const likeButton = make('button','like');
-  likeButton.dataset.like = post.id;
-  likeButton.onclick = () => like(post);
-  actions.append(likeButton);
-  if (!inThread) {
-    const count = flattenReplies(post).length;
-    const open = make('button');
-    open.append(icon('message'),count === 1 ? '1 reply' : count + ' replies');
-    open.setAttribute('aria-label','Open discussion by ' + post.user_name + ', ' + count + ' replies');
-    open.onclick = () => openThread(post);
-    actions.append(open);
-    item.onclick = e => {
-      if (!e.composedPath().some(node => node.tagName === 'BUTTON') && !getSelection().toString()) openThread(post);
-    };
+
+function renderPost(post, root, depth, count=0) {
+  const item=make('article',depth?'comment':'thread');
+  item.dataset.post=post.id;
+  item.style.setProperty('--level',Math.min(2,depth-1));
+  const heading=identity(post.user_name,post.created_at);
+  const controls=make('div','reactions of-row');
+  const reply=make('button','right','Reply');
+  reply.setAttribute('aria-expanded','false');
+  reply.dataset.reply=post.id;
+  reply.onclick=async()=>{
+    const user=await requireAccount('Sign in to join the discussion.');
+    if(!user)return;
+    authorId=user.id;
+    // Signing in or refreshing the feed may have replaced the original button.
+    const current=$('[data-reply="'+post.id+'"]',list);
+    if(current)respond(byId.get(post.id),root,current);
+  };
+  if (!depth) {
+    const open=make(count?'button':'div','thread-open');
+    open.append(heading,make('span','teaser',post.message));
+    const replies=make('button','reply-count');
+    replies.setAttribute('aria-label',count+' replies');
+    replies.append(icon('message'),String(count));
+    for(const button of count?[open,replies]:[replies]){
+      button.setAttribute('aria-expanded',expanded.has(post.id));
+      button.onclick=()=>{
+        if(!count)return reply.click();
+        if(expanded.has(post.id))expanded.delete(post.id);
+        else expanded.add(post.id);
+        if(activeReply?.root===root.id&&activeReply.id!==post.id)activeReply=null;
+        render();
+        const target=$('[data-post="'+post.id+'"] .'+button.className,list);
+        target?.focus({preventScroll:true});
+      };
+    }
+    item.append(open);
+    controls.append(replies);
+  } else {
+    const body=make('p');
+    const parent=byId.get(post.parent_id);
+    if(depth>1&&parent)body.append(make('span','reply-name','@'+parent.user_name+' '));
+    body.append(post.message);
+    item.append(heading,body);
   }
-  const reply = make('button','reply','Reply');
-  reply.onclick = () => inThread ? replyTo(post) : openThread(post,true);
-  actions.append(reply);
-  body.append(header,make('p','entry-text',post.message),actions);
-  item.append(portrait(post.user_name),body);
+  const heart=make('button','like');
+  heart.dataset.like=post.id;
+  heart.onclick=()=>like(post);
+  controls.append(heart,reply);
+  item.append(controls);
+  if(activeReply?.id===post.id){
+    reply.setAttribute('aria-expanded','true');
+    item.append(activeReply.form);
+  }
   return item;
 }
 
-function renderThread() {
-  if (!current) return;
-  const root = byId.get(current.id);
-  if (!root) {
-    thread.replaceChildren(make('p','empty','This thread is no longer available.'));
-    send.disabled = true;
-    return;
-  }
-  current = root;
-  const entries = [{post:root, depth:0}, ...flattenReplies(root)];
-  const oldTop = thread.scrollTop;
-  thread.replaceChildren(...entries.map(({post, depth}) => comment(post, depth)));
-  thread.scrollTop = oldTop;
-  entries.forEach(({post}) => applyLike(post));
-}
-
-export function showDiscussions(rows) {
-  const next = JSON.stringify(rows);
-  if (snapshot === next) return;
-  snapshot = next;
-  posts = rows;
-  byId = new Map(rows.map(post => [post.id, post]));
-  childrenByParent = new Map();
-  for (const post of rows) {
-    if (post.parent_id == null) continue;
-    const list = childrenByParent.get(post.parent_id) || [];
-    list.push(post);
-    childrenByParent.set(post.parent_id, list);
-  }
-  roots = rows.filter(isRoot);
-  roots.sort((a,b) => Date.parse(b.created_at)-Date.parse(a.created_at) || b.id-a.id);
-  $('#thread-count').hidden = false;
-  $('#thread-count').textContent = roots.length;
-  $('#thread-count').title = roots.length === 1 ? '1 thread' : roots.length+' threads';
-  $('#threads').replaceChildren(...(roots.length ? roots.map(row => comment(row)) :
-    [make('p','empty','No discussions yet. Start the first thread.')]));
-  roots.forEach(applyLike);
-  if (dialog.open && current) renderThread();
-}
-
-function replyTo(post, focus = true) {
-  target = post;
-  $('.reply-heading').hidden = !post || post.id === current?.id;
-  $('.reply-heading span').textContent = post ? 'Replying to ' + post.user_name : '';
-  message.placeholder = post ? 'Reply to ' + post.user_name + '…' : 'Start a discussion…';
-  if (focus) message.focus();
-}
-
-function openThread(post, focus = false) {
-  current = post;
-  $('#form-error').textContent = '';
-  $('#discussion-title').textContent = post ? 'Discussion' : 'New thread';
-  send.textContent = post ? 'Post reply' : 'Post thread';
-  send.disabled = false;
-  thread.replaceChildren();
-  activeDraft = JSON.stringify([userSelect.value, post?.id]);
-  const draft = drafts.get(activeDraft);
-  message.value = draft?.message || '';
-  message.rows = post ? 2 : 5;
-  if (post) renderThread();
-  replyTo(draft?.target || post,false);
-  dialog.showModal();
-  thread.scrollTop = 0;
-  if (!post || focus) message.focus();
-}
-
-dialog.addEventListener('close', () => {
-  if (message.value.trim()) drafts.set(activeDraft,{target,message:message.value});
-  else drafts.delete(activeDraft);
-});
-$('#new-thread').onclick = () => openThread(null);
-$('#cancel-target').onclick = () => replyTo(current);
-message.onkeydown = e => {
-  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !send.disabled) form.requestSubmit();
-};
-form.onsubmit = async e => {
-  e.preventDefault();
-  if (send.disabled) return;
-  const user_name = userSelect.value, text = message.value.trim();
-  if (!text) {
-    $('#form-error').textContent = 'Enter a message.';
-    return;
-  }
-  const original = current;
-  const key = activeDraft;
-  $('#form-error').textContent = '';
-  send.disabled = true;
-  send.textContent = 'Posting…';
-  try {
-    const {value} = await postComment({user_name, message:text, parent_id:target?.id || null});
-    drafts.delete(key);
-    if (dialog.open && key === activeDraft) {
-      message.value = '';
-      if (!original) dialog.close();
-      else replyTo(current,false);
+function render() {
+  const field=activeReply?.form.elements.message;
+  const focused=field&&field===document.activeElement;
+  const offset=list.scrollTop;
+  const items=roots.map(root=>{
+    const children=flattenReplies(root);
+    const item=renderPost(root,root,0,children.length);
+    if(expanded.has(root.id)){
+      for(const {post,depth} of children)item.append(renderPost(post,root,depth));
     }
-    showDiscussions([...posts.filter(p => p.id !== value.id), value]);
-    if (original && dialog.open) {
-      const added = $('[data-id="' + value.id + '"]',thread);
-      added?.scrollIntoView({block:'nearest'});
-    } else toast(original ? 'Reply posted' : 'Thread posted');
-    document.dispatchEvent(new Event('discussion-saved'));
-  } catch (error) {
-    if (dialog.open) $('#form-error').textContent = error.message;
-    else toast(error.message);
-  } finally {
-    send.disabled = false;
-    send.textContent = current ? 'Post reply' : 'Post thread';
+    return item;
+  });
+  list.replaceChildren(...(items.length?items:[make('p','empty','No discussions yet.')]));
+  list.scrollTop=offset;
+  for (const post of posts) applyLike(post);
+  if(focused)field.focus({preventScroll:true});
+}
+
+function setPosts(rows) {
+  posts=rows;
+  byId=new Map(rows.map(post=>[post.id,post]));
+  roots=rows.filter(isRoot).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||b.id-a.id);
+  childrenByParent=new Map();
+  for(const post of rows){
+    if(isRoot(post))continue;
+    if(!childrenByParent.has(post.parent_id))childrenByParent.set(post.parent_id,[]);
+    childrenByParent.get(post.parent_id).push(post);
   }
+  if(activeReply&&!byId.has(activeReply.id))activeReply=null;
+  render();
+}
+export async function loadDiscussions() {
+  const current=++version;
+  try{
+    const {value}=await request('/discussions',{cache:'no-store'});
+    if(current!==version)return;
+    const key=JSON.stringify(value);
+    if(snapshot!==key){
+      setPosts(value.map(post=>({...post,user_name:post.user_name || 'User '+post.user_id})));
+      snapshot=key;
+    }
+    showIssue(list,'');
+  }catch{
+    if(current!==version)return;
+    if(!snapshot)list.replaceChildren();
+    showIssue(list,'Can’t refresh discussions. Retrying…');
+  }
+}
+
+function draftKey(id) {
+  return JSON.stringify([authorId,id]);
+}
+function closeReply() {
+  if(!activeReply)return;
+  activeReply.form.previousElementSibling?.querySelector('[data-reply]')?.setAttribute('aria-expanded','false');
+  activeReply.form.remove();
+  activeReply=null;
+}
+function respond(post,root,button) {
+  const same=activeReply?.id===post.id;
+  closeReply();
+  if(same)return;
+  const form=make('form','inline-reply'), field=make('textarea'), actions=make('div','of-row');
+  const cancel=make('button','cancel','Cancel'), submit=make('button','of-btn primary','Post reply');
+  const error=make('p');
+  error.setAttribute('role','alert');error.hidden=true;
+  field.name='message';field.required=true;field.rows=2;field.maxLength=4000;
+  field.placeholder='Reply to '+post.user_name+'…';
+  field.setAttribute('aria-label',field.placeholder);
+  const key=draftKey(post.id);
+  field.value=drafts.get(key)||'';
+  field.oninput=()=>{drafts.set(key,field.value);error.hidden=true};
+  cancel.type='button';
+  cancel.onclick=()=>{
+    if(submit.disabled)return;
+    drafts.delete(key);closeReply();button.focus({preventScroll:true});
+  };
+  actions.append(cancel,submit);form.append(field,actions,error);
+  button.setAttribute('aria-expanded','true');
+  button.parentElement.after(form);
+  activeReply={form,id:post.id,root:root.id};
+  form.onsubmit=event=>{event.preventDefault();send(form,field,error,post.id,root.id)};
+  field.onkeydown=event=>{if(event.key==='Escape')cancel.click()};
+  field.focus({preventScroll:true});form.scrollIntoView({block:'nearest'});
+}
+
+async function send(form,field,error,parent,root) {
+  const text=field.value.trim(),owner=authorId,key=draftKey(parent);
+  if(!owner||!text||field.disabled)return;
+  const submit=$('button.primary',form);
+  const label=submit.textContent;
+  field.disabled=submit.disabled=true;submit.textContent='Posting…';error.hidden=true;
+  try{
+    const {value}=await postComment({message:text,parent_id:parent});
+    if(owner!==authorId)return;
+    version++;
+    snapshot=undefined;
+    drafts.delete(key);
+    if(parent==null){
+      field.value='';
+      dialog.close();
+    }else{
+      expanded.add(root);
+      if(activeReply?.form===form)closeReply();
+    }
+    setPosts([value,...posts.filter(p=>p.id!==value.id)]);
+    if(!parent)list.scrollTop=0;
+    else $('[data-post="'+value.id+'"]',list)?.scrollIntoView({block:'nearest'});
+    loadDiscussions();
+  }catch(problem){
+    if(owner!==authorId||sessionExpired(problem))return;
+    error.textContent=problem.message;
+    error.hidden=false;
+    if(!form.isConnected)toast(problem.message);
+  }finally{
+    field.disabled=submit.disabled=false;submit.textContent=label;
+  }
+}
+
+accountChanges.addEventListener('change',()=>{
+  authorId=undefined;
+  closeReply();
+  dialog.close();
+  message.value='';
+  if(snapshot!==undefined)render();
+});
+$('#new-thread').onclick=async()=>{
+  const user=await requireAccount('Sign in to start a discussion.');
+  if(!user)return;
+  authorId=user.id;
+  message.value=drafts.get(draftKey(null))||'';
+  $('#form-error').hidden=true;
+  dialog.showModal();message.focus();
 };
+message.oninput=()=>{drafts.set(draftKey(null),message.value);$('#form-error').hidden=true};
+composer.onsubmit=event=>{event.preventDefault();send(composer,message,$('#form-error'),null,null)};
+document.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)&&event.target.matches('.inline-reply textarea,#message')){
+    event.preventDefault();event.target.form.requestSubmit();
+  }
+});

@@ -1,4 +1,14 @@
 const drawings = {
+  logout: '<path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5m6-14 5 5-5 5m5-5H9"/>',
+  inbox: '<path d="M3 12.5 5.3 5a2 2 0 0 1 1.9-1.5h9.6A2 2 0 0 1 18.7 5l2.3 7.5v5.7a2.3 2.3 0 0 1-2.3 2.3H5.3A2.3 2.3 0 0 1 3 18.2z"/><path d="M3.1 12.5h5.4a3.5 3.5 0 0 0 7 0H21"/>',
+  fileCode:'<path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M13 2v6h6m-9 4-2.5 2.5L10 17m4-5 2.5 2.5L14 17"/>',
+  table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M9 9v11"/>',
+  chip:'<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3m-6 14v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M10 10h4v4h-4z"/>',
+  discussion:'<path d="M17 13a2 2 0 0 1-2 2H8l-5 3V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"/><path d="M9 18a2 2 0 0 0 2 1h6l4 2.5V9a2 2 0 0 0-1.5-2"/>',
+  arrowUpRight:'<path d="M5 19 19 5M6 5h13v13"/>',
+  laptop:'<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M2 20h20"/>',
+  right:'<path d="m9 5 7 7-7 7"/>',
+  review:'<path d="M5 3h14v18l-4-3-3 3-3-3-4 3zM8 8h8M8 12h5"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
   mail: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m4 6 8 6 8-6"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
@@ -40,6 +50,7 @@ export function make(tag, cls, text) {
 export function icon(name) {
   const el = document.createElementNS('http://www.w3.org/2000/svg','svg');
   for (const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':1.8,'stroke-linejoin':'round','stroke-linecap':'round','aria-hidden':true})) el.setAttribute(k,v);
+  el.classList.add('icon');
   el.innerHTML = drawings[name] || drawings.maintainer;
   return el;
 }
@@ -50,8 +61,10 @@ export async function request(path, options = {}) {
   if (response.status === 304) return {unchanged:true};
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(typeof data.detail === 'string' ? data.detail :
-      response.status === 422 ? 'Check your name and message.' : 'Could not reach Onefold.');
+    const error = new Error(typeof data.detail === 'string' ? data.detail :
+      response.status === 422 ? 'Check the fields and try again.' : 'Could not reach Onefold.');
+    error.status = response.status;
+    throw error;
   }
   return {value:await response.json(), etag:response.headers.get('etag')};
 }
@@ -100,4 +113,56 @@ export function copyButton(button, getText) {
       reset = setTimeout(() => show('copy', label), 1600);
     }
   };
+}
+
+const palettes = [
+  ['#769389','#c3dbc7','#f1f0cf','#6f9888','#43675d','#273f3d'],
+  ['#6185c2','#a7f3da','#ecffdd','#438697','#175473','#142a48'],
+  ['#956fb0','#ffd0bc','#ffeacb','#aa739a','#61476d','#2a2040'],
+  ['#839bbb','#dce4e4','#fbfbdb','#7989aa','#425372','#202e48'],
+  ['#4a8f8f','#f2e4ad','#fffae9','#629578','#2b5f59','#153c44'],
+  ['#8582ce','#fed1ac','#fff2cf','#8176b5','#494579','#1c203f']
+];
+function landscape(name) {
+  let seed = 0;
+  for (const char of name) seed = (seed * 31 + char.codePointAt(0)) >>> 0;
+  const v=seed%palettes.length, [a,b,c,d,e,f]=palettes[v];
+  const sky=Array.from({length:30},(_,n)=>'<path fill="'+b+'" opacity="'+n/30+'" d="M0 '+n+'h48v1.2H0z"/>').join('');
+  const peak = v%2 ? 'M-3 31 8 23 12 24 28 10 31 14 33 13 51 30V50H0Z':'M-1 21 6 24 16 17 23 22 28 21 43 28 51 23V50H-2Z';
+  const detail = v%2 ? `<path fill="${c}" opacity=".85" d="m18 19 10-9 3 4 2-1 6 7-6-3-1 2-4-5-1 3-2-1z"/>`:'';
+  return `<span class="avatar"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="${a}"/>${sky}<circle cx="${v%2?14:31}" cy="${v%2?15:16}" r="${v%2?5:8}" fill="${c}"/><path d="${peak}" fill="${d}"/>${detail}<path d="M-1 29 7 25 14 29 18 26 22 29 32 21 38 24 50 18V50H-1Z" fill="${e}"/><path d="M-1 28 9 33 18 30 28 36 38 31 50 29V50H-1Z" fill="${f}"/><path d="M0 36H48L45 41H5Z" fill="${b}" opacity=".59"/><path d="M0 35 24 39 14 40 43 44 50 39 49 49H0ZM48 30 27 35 49 37Z" fill="${f}"/></svg></span>`;
+}
+
+
+export function avatar(name) {
+  const node=make('span');
+  // Only drawing coordinates and palette constants enter this SVG.
+  node.innerHTML=landscape(name);
+  return node.firstElementChild;
+}
+export function identity(name, date) {
+  const row=make('div','of-row threadline');
+  row.append(avatar(name),make('span','author',name));
+  if(date)row.append(stamp(date));
+  return row;
+}
+export function stamp(value) {
+  const time=make('time'), date=new Date(value);
+  time.dateTime=value;
+  time.title=date.toLocaleString();
+  const mins=Math.max(0,Math.floor((Date.now()-date)/60000));
+  time.textContent=mins<1?'Just now':mins<60?mins+'m ago':mins<1440?Math.floor(mins/60)+'h ago':
+    date.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  return time;
+}
+
+export function showIssue(container, message) {
+  let issue=$('.issue',container);
+  if (!message) { issue?.remove(); return; }
+  if (!issue) {
+    issue=make('p','issue');
+    issue.setAttribute('role','status');
+    container.prepend(issue);
+  }
+  issue.textContent=message;
 }

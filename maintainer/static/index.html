@@ -88,8 +88,10 @@
               <input id="contrib-offering" type="number" min="1" step="1" inputmode="numeric" required placeholder="1">
             </label>
             <label class="field">
-              <span>User</span>
-              <input id="contrib-user" type="text" required placeholder="Display name">
+              <span>Username</span>
+              <select id="contrib-user" required disabled>
+                <option value="">Loading users…</option>
+              </select>
             </label>
           </div>
           <label class="field grow-field">
@@ -98,7 +100,7 @@
           </label>
           <div class="composer-foot">
             <span id="msg-contrib" class="feedback" role="status"></span>
-            <button type="submit" class="btn primary">Save</button>
+            <button type="submit" class="btn primary" disabled>Save</button>
           </div>
         </form>
       </section>

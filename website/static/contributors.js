@@ -1,66 +1,48 @@
-import {$, make, request} from './ui.js';
-import {offeringName} from './offerings.js';
+import {$, make, request, identity, showIssue} from './ui.js';
 
-const body = $('#contributor-rows');
-const count = $('#contributor-count');
-const error = $('#contributor-error');
-let snapshot = null;
 
-function formatDate(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString('en-US', {
-    month: 'short', day: 'numeric',
-    year: date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
-  });
+const body=$('#contribution-rows');
+let snapshot, contributions, unavailable=false;
+
+function contribution(row, compact, offeringName) {
+  const element=make('article',compact?'contributor':'gift-row');
+  element.append(identity(row.user_name || 'User '+row.user_id,row.created_at),make('p','given',row.content));
+  if(!compact)element.append(make('span','meta',offeringName(row.offerings_id)));
+  return element;
 }
 
-function showContributors(rows) {
-  const mapped = rows.map(row => ({
-    ...row,
-    offering: offeringName(row.offerings_id),
-  }));
-  const key = JSON.stringify(mapped);
-  if (snapshot === key) return;
-  snapshot = key;
-
-  count.textContent = mapped.length;
-  count.hidden = false;
-
-  if (!mapped.length) {
-    const row = make('tr');
-    const empty = make('td', 'empty', 'No contributions yet.');
-    empty.colSpan = 3;
-    row.append(empty);
-    body.replaceChildren(row);
+function fillList(list,id) {
+  if(!contributions){
+    list.textContent=unavailable?'Contributions unavailable.':'Loading…';
     return;
   }
-
-  const items = mapped.map(item => {
-    const row = make('tr');
-    const user = make('th', 'contrib-user');
-    user.scope = 'row';
-    user.append(make('span', '', item.user_name));
-    if (item.created_at) {
-      const time = make('time', '', formatDate(item.created_at));
-      time.dateTime = item.created_at;
-      time.title = new Date(item.created_at).toLocaleString();
-      user.append(time);
-    }
-    row.append(user, make('td', '', item.offering), make('td', '', item.content));
-    return row;
-  });
-
-  body.replaceChildren(...items);
+  const matching=contributions.filter(r=>Number(r.offerings_id)===id);
+  list.replaceChildren(...matching.map(row=>contribution(row,true)));
+  if(!matching.length)list.append(make('p','secondary','No contributions yet.'));
+}
+export function contributionList(id) {
+  const list=make('div','contributors');
+  list.dataset.offering=id;
+  fillList(list,Number(id));
+  return list;
 }
 
-export async function loadContributors() {
-  try {
-    const {value} = await request('/contributions', {cache: 'no-store'});
-    showContributors(value || []);
-    error.hidden = true;
-  } catch {
-    if (snapshot === null) body.replaceChildren();
-    error.hidden = false;
+export async function loadContributors(offeringName) {
+  try{
+    const {value}=await request('/contributions',{cache:'no-store'});
+    const key=JSON.stringify(value.map(row=>[row,offeringName(row.offerings_id)]));
+    showIssue(body,'');
+    if(key===snapshot)return;
+    contributions=value;
+    unavailable=false;
+    const items=value.map(row=>contribution(row,false,offeringName));
+    body.replaceChildren(...(items.length?items:[make('p','empty','No contributions yet.')]));
+    snapshot=key;
+  }catch{
+    unavailable=true;
+    if(!snapshot)body.replaceChildren();
+    showIssue(body,'Can’t refresh contributions. Retrying…');
   }
+  const list=$('#resource-dialog[open] .contributors');
+  if(list)fillList(list,Number(list.dataset.offering));
 }

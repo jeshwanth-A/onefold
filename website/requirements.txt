@@ -4,3 +4,4 @@ psycopg[binary,pool]>=3.2,<4
 python-dotenv>=1,<2
 markdown-it-py>=3,<5
 pydantic
+google-auth[requests]

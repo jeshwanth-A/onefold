@@ -66,8 +66,20 @@ def posthandle(content:str):
 
 @app.post("/contributions")
 def contributions(post:contributionsPost):
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :
+        user_id = conn.execute("""
+            select id from users where user_name = %s 
+        """,(post.user_name,)
+        ).fetchone()
         conn.execute("""
-            insert into contributions (offerings_id,user_name,content) values (%s,%s,%s) 
-        """,(post.offerings_id,post.user_name,post.content)
+            insert into contributions (offerings_id,user_id,user_name,content) values (%s,%s,%s,%s) 
+        """,(post.offerings_id,user_id["id"],post.user_name,post.content)
         )
+
+@app.get("/users")
+def getusers():
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :
+        return conn.execute("""
+            select user_name from users  
+        """).fetchall()
+

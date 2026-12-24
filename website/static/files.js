@@ -1,8 +1,9 @@
-import {$, make, icon, request, copyButton} from './ui.js';
+import {$, make, icon, request, copyButton, showIssue} from './ui.js';
 
-const list = $('#file-list');
-const count = $('#file-count');
-const error = $('#files-error');
+const list = $('#file-rows');
+const filter=$('#fileterm'), download=$('#file-download');
+let files=[];
+const collapsed=new Set(), searchClosed=new Set();
 const viewer = $('#file-viewer');
 const viewerTitle = $('#file-viewer-title');
 const viewerMeta = $('#file-viewer-meta');
@@ -26,7 +27,7 @@ async function openFile(path) {
   viewerTitle.textContent = path;
   viewerMeta.textContent = 'Loading…';
   viewerContent.textContent = '';
-  copyBtn.disabled = true;
+  copyBtn.disabled = download.disabled = true;
   if (!viewer.open) viewer.showModal();
 
   try {
@@ -37,7 +38,15 @@ async function openFile(path) {
     const size = value?.size;
     viewerMeta.textContent = size != null ? formatSize(size) : '';
     viewerMeta.title = size != null ? size.toLocaleString() + ' bytes' : '';
-    copyBtn.disabled = false;
+    copyBtn.disabled = download.disabled = false;
+    download.onclick=()=>{
+      const url=URL.createObjectURL(new Blob([currentContent],{type:'text/plain;charset=utf-8'}));
+      const link=make('a');
+      link.href=url;
+      link.download=path.split('/').pop();
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+    };
   } catch (err) {
     if (id !== openId) return;
     viewerMeta.textContent = 'Unavailable';
@@ -48,44 +57,89 @@ async function openFile(path) {
 copyButton(copyBtn, () => currentContent);
 viewer.addEventListener('close', () => { openId++; });
 
-function showFiles(files) {
-  const key = JSON.stringify(files);
-  if (snapshot === key) return;
-  snapshot = key;
 
-  count.textContent = files.length;
-  count.hidden = false;
-
-  if (!files.length) {
-    list.replaceChildren(make('p', 'empty', 'No files yet.'));
-    return;
+function renderFiles() {
+  const query=filter.value.trim().toLowerCase();
+  const closed=query?searchClosed:collapsed;
+  const branch=()=>({children:new Map(),files:[]}),root=branch();
+  for(const file of files){
+    if(!file.path.toLowerCase().includes(query))continue;
+    const parts=['mub',...file.path.split('/')],name=parts.pop();
+    let node=root;
+    for(const part of parts){
+      if(!node.children.has(part))node.children.set(part,branch());
+      node=node.children.get(part);
+    }
+    node.files.push({...file,name});
   }
-
-  const rows = files.map(file => {
-    const slash = file.path.lastIndexOf('/');
-    const name = slash === -1 ? file.path : file.path.slice(slash + 1);
-    const folder = slash === -1 ? '' : file.path.slice(0, slash + 1);
-    const row = make('button', 'file-row');
-    row.type = 'button';
-    row.title = file.path;
-    row.append(icon('file'), make('span', '', name));
-    if (folder) row.append(make('span', 'folder-path', folder));
-    if (file.size != null) row.append(make('span', 'meta', formatSize(file.size)));
-    row.onclick = () => openFile(file.path);
-    return row;
-  });
-
-  list.replaceChildren(...rows);
+  let id=0;
+  function renderBranch(node,path,depth) {
+    const tree=make('ul','tree-list');
+    tree.style.setProperty('--level',depth-1);
+    function row(){
+      const li=make('li'),button=make('button','file-row');
+      button.style.setProperty('--level',depth);
+      li.append(button);tree.append(li);
+      return button;
+    }
+    for(const [name,dir] of [...node.children].sort(([a],[b])=>a.localeCompare(b))){
+      const key=path+name,button=row(),caret=icon('right'),folder=icon('folder');
+      caret.classList.add('caret');folder.classList.add('folder-symbol');
+      button.append(caret,folder,make('span','file-name',name));
+      button.dataset.folder=key;
+      const children=renderBranch(dir,key+'/',depth+1);
+      children.id='branch-'+(++id);
+      button.after(children);
+      button.setAttribute('aria-controls',children.id);
+      function update(){
+        children.hidden=closed.has(key);
+        button.setAttribute('aria-expanded',!children.hidden);
+      }
+      update();
+      button.onclick=()=>{
+        if(children.hidden)closed.delete(key);else closed.add(key);
+        update();
+      };
+    }
+    for(const file of node.files.sort((a,b)=>a.name.localeCompare(b.name))){
+      const button=row();
+      button.dataset.file=file.path;
+      button.title=file.path;
+      button.append(icon('file'),make('span','file-name',file.name),make('span','meta right',formatSize(file.size)));
+      button.onclick=()=>openFile(file.path);
+    }
+    return tree;
+  }
+  list.replaceChildren(root.children.size?renderBranch(root,'',0):
+    make('p','empty',query?'No matching files.':'No files yet.'));
 }
-
+filter.oninput=()=>{searchClosed.clear();renderFiles();list.scrollTop=0};
+list.onkeydown=event=>{
+  const button=event.target.closest('.file-row');
+  if(!button||!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
+  event.preventDefault();
+  const rows=[...list.querySelectorAll('button')].filter(row=>row.getClientRects().length);
+  const index=rows.indexOf(button), expanded=button.getAttribute('aria-expanded');
+  if(event.key==='ArrowLeft'){
+    if(expanded==='true')button.click();
+    else button.closest('ul').previousElementSibling?.focus();
+  }else if(event.key==='ArrowRight'){
+    if(expanded==='false')button.click();
+    else if(expanded==='true')rows[index+1]?.focus();
+  }else rows[{ArrowDown:index+1,ArrowUp:index-1,Home:0,End:rows.length-1}[event.key]]?.focus();
+};
 export async function loadFiles() {
-  try {
-    const {value} = await request('/files', {cache: 'no-store'});
-    showFiles(value?.files || []);
-    error.hidden = true;
-  } catch (err) {
-    if (snapshot === null) list.replaceChildren();
-    error.textContent = err.message || 'Couldn’t refresh files. Retrying…';
-    error.hidden = false;
+  try{
+    const {value}=await request('/files',{cache:'no-store'});
+    const key=JSON.stringify(value.files);
+    if(snapshot!==key){
+      files=value.files;
+      renderFiles();
+      snapshot=key;
+    }
+    showIssue(list,'');
+  }catch{
+    if(!snapshot)list.replaceChildren();
+    showIssue(list,'Can’t refresh files. Retrying…');
   }
 }

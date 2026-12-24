@@ -1,4 +1,4 @@
-import {$, request, toast} from './ui.js';
+import {$, request} from './ui.js';
 
 const activityFeeds = ['activity', 'handoffs', 'convo'];
 const publicFeeds = [...activityFeeds, 'discussions', 'offerings', 'contributions'];
@@ -27,7 +27,7 @@ export async function allActivityText() {
   const labels = {activity:'Activity', handoffs:'Handoff', convo:'Conversation'};
   const entries = activityFeeds.flatMap(feed => data[feed].map(row => ({
     time:Date.parse(row.created_at), id:row.id,
-    text:`[${row.created_at}] ${labels[feed]} #${row.id} · ${row.author}\n${row.content}`,
+    text:`[${row.created_at}] ${labels[feed]} #${row.id} · ${row.author.toLowerCase()==='onefold'?'System':row.author}\n${row.content}`,
   })));
   if (!entries.length) throw new Error('No activity to copy yet.');
   entries.sort((a, b) => a.time - b.time || a.id - b.id);
@@ -52,23 +52,26 @@ export async function downloadProject() {
   const button = $('#download-all');
   const label = $('span', button);
   const original = label.textContent;
+  $('#pdf-error').hidden = true;
   button.disabled = true;
   label.textContent = 'Fetching all data…';
   try {
     const feeds = await loadFeeds(publicFeeds);
     label.textContent = 'Creating PDF…';
     const generated = new Date().toISOString();
-    const project = $('.project h1').textContent;
-    const pdf = await renderPDF({project, title:$('.project p').textContent, generated, feeds});
+    const project = 'MUB';
+    const pdf = await renderPDF({project, title:'Most Useful Benchmark', generated, feeds});
     const link = document.createElement('a');
     link.href = URL.createObjectURL(pdf);
     link.download = `Onefold-${project}-${generated.slice(0, 10)}.pdf`;
     document.body.append(link);
     link.click();
+    $('#pdf-dialog').close();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
   } catch {
-    toast('Couldn’t download the full project. Try again.');
+    $('#pdf-error').hidden=false;
+    $('#pdf-error').textContent='Couldn’t download the full project. Try again.';
   } finally {
     label.textContent = original;
     button.disabled = false;

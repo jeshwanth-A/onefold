@@ -201,6 +201,7 @@ Do not wrap the JSON in Markdown or add text outside it.
 On every fresh startup, read {project_location}/glance.md to recover your continuity. This is your self-maintained memory file. You are responsible for keeping it current, deciding what belongs in it, and retrieving additional history from the activity database when necessary. 
 Check for relevant activity since your last update in case execution was interrupted.
 You can ask psql command that could include multiple in a command just saying. ofc you can read source code.
+Remembers Handler and handoff table are for project and maintainer and maintainer table are for product i.e onefold.
 """
     sys_prompt = f"""
     This is your identity : {identity}
