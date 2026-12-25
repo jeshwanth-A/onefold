@@ -314,4 +314,46 @@ def logout(response:Response,session: str | None = Cookie(default=None)):
     response.delete_cookie("session", path="/", secure=True, httponly=True)
     return {"message": "Logged out"}
 
+"""
+@app.post("/becomemember")
+def membership(user: dict = Depends(load_user)):
+    # do the payment and get confirmation then get sub_id from that 
+
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+        conn.execute("""
+            INSERT INTO membership (sub_id,user_id,type,ends_in) values (%s,%s,%s,%s),
+        """(sub_id,user["id"],month/year,NOW+month/year)
+        )
+        return {"status":"successful"}
+
+@app.post("/updatemembership")
+def update_membership(user: dict = Depends(load_user)):
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :
+        if cancel: 
+            conn.execute("""
+                DELETE FROM memberships where id = %s 
+                """,(user["id"],)
+        if update:
+            conn.execute("""
+                UPDATE memberships set (sub_id,type,ends_in) values (%s,%s,%s)
+            """,(sub_id,month/year,NOW+month/year)
+            )
+
+def get("/member")
+def member(user: dict = Depends(load_user)):
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+        membership = conn.execute("""
+            select * from memberships where user_id = %s
+        """,(user["id"],)
+        ).fetchone()
+        if membership is None : 
+            return {"response":"no"}
+        else : 
+            if membership["expires_at"] > NOW():
+                conn.execute("""
+                    DELETE FROM memberships where user_id = %s 
+                """,(user["id"],)
+                return {"response":"expired"}
+        return{"response":"yes","type":membership["type"],"ends_in":membership["expires_at"]-NOW()}
+"""
 

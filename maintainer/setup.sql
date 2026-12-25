@@ -75,7 +75,7 @@ CREATE TABLE offers (
 
 CREATE TABLE inbox (
     id BIGSERIAL PRIMARY KEY,
-    from_user BIGINT NOT NULL REFERENCES users(id),
+    from_user BIGINT NOT NULL REFERENCES users(id), 
     user_name TEXT NOT NULL REFERENCES users(user_name),
     to_user BIGINT NOT NULL REFERENCES users(id),
     receiver_name TEXT NOT NULL REFERENCES users(user_name),
@@ -93,9 +93,9 @@ CREATE TABLE sessions (
 
 CREATE TABLE memberships (
     id BIGSERIAL PRIMARY KEY,
+    sub_id TEXT UNIQUE NOT NULL,
     user_id BIGINT NOT NULL REFERENCES users(id),
     type TEXT NOT NULL,
-    status TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    ends_on TIMESTAMPTZ NOT NULL
+    ends_in TIMESTAMPTZ NOT NULL
 );

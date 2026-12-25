@@ -66,14 +66,16 @@ def sync_onefold():
     username = "onefold"
     port = "2222"
     address = "127.0.0.1"
-    command = """
-    cd ~/onefold &&
-    test -d .git &&
+    command = f"""
+    (test -d ~/source/.git || git clone -q --no-checkout {repo} ~/source) &&
+    cd ~/source &&
+    git sparse-checkout set --no-cone '/projects/mub/' &&
     git fetch -q origin main &&
     git reset --hard -q FETCH_HEAD &&
     git clean -fdqx &&
     git rev-parse --short HEAD
 """
+
     response = subprocess.run([
         "ssh","-i",str(key),"-p",port, f"{username}@{address}", command], 
         capture_output = True, text = True,check = True)
