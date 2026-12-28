@@ -10,7 +10,7 @@ const margin = 46;
 const date = value => new Date(value).toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
 
 function record(feed, row, offerings) {
-  const author = row.author?.toLowerCase() === 'onefold' ? 'System' : row.author;
+  const author = row.author?.toLowerCase() === 'system' ? 'System' : row.author;
   const detail = [author || row.user_name, '#' + row.id, date(row.created_at)];
   let text = row.content;
   if (feed === 'discussions') {

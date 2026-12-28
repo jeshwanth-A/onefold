@@ -9,7 +9,7 @@ from psycopg.rows import dict_row
 import os
 from pydantic import BaseModel
     
-load_dotenv(Path(__file__).resolve().parent.parent / ".env", interpolate=False)
+load_dotenv()
 STATIC = Path(__file__).resolve().parent / "static"
 app = FastAPI()
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

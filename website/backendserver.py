@@ -23,7 +23,7 @@ from google.oauth2 import id_token
 class GoogleLogin(BaseModel):
     credential: str
     
-load_dotenv(Path(__file__).resolve().parent.parent / ".env", interpolate=False)
+load_dotenv()
 STATIC = Path(__file__).resolve().parent / "static"
 app = FastAPI()
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -314,7 +314,7 @@ def logout(response:Response,session: str | None = Cookie(default=None)):
     response.delete_cookie("session", path="/", secure=True, httponly=True)
     return {"message": "Logged out"}
 
-"""
+'''
 @app.post("/becomemember")
 def membership(user: dict = Depends(load_user)):
     # do the payment and get confirmation then get sub_id from that 
@@ -355,5 +355,5 @@ def member(user: dict = Depends(load_user)):
                 """,(user["id"],)
                 return {"response":"expired"}
         return{"response":"yes","type":membership["type"],"ends_in":membership["expires_at"]-NOW()}
-"""
+'''
 

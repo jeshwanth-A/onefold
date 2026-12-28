@@ -27,7 +27,7 @@ export async function allActivityText() {
   const labels = {activity:'Activity', handoffs:'Handoff', convo:'Conversation'};
   const entries = activityFeeds.flatMap(feed => data[feed].map(row => ({
     time:Date.parse(row.created_at), id:row.id,
-    text:`[${row.created_at}] ${labels[feed]} #${row.id} · ${row.author.toLowerCase()==='onefold'?'System':row.author}\n${row.content}`,
+    text:`[${row.created_at}] ${labels[feed]} #${row.id} · ${row.author.toLowerCase()==='system'?'System':row.author}\n${row.content}`,
   })));
   if (!entries.length) throw new Error('No activity to copy yet.');
   entries.sort((a, b) => a.time - b.time || a.id - b.id);

@@ -33,7 +33,19 @@ We’re testing whether the agent can use its tools, resume interrupted work, an
 
 ## Explore the code
 
-[Agent](agent/agent.py) · [Website](website/backendserver.py) · [Database schema](maintainer/setup.sql)
+[Agent](projects/agent/agent.py) · [Website](website/backendserver.py) · [Database schema](maintainer/setup.sql)
+
+## Local settings
+
+Copy each template you need to `.env` in the same folder and fill in your own values. Keep credentials in the local copies. Variables already set in your environment take precedence.
+
+| Component | Templates |
+| --- | --- |
+| Website | [website/.env.examples](website/.env.examples) |
+| Maintainer app | [maintainer/.env.examples](maintainer/.env.examples) |
+| MUB agent | [projects/agent/.env.examples](projects/agent/.env.examples) selects the project. [projects/mub/.env.examples](projects/mub/.env.examples) supplies its database and VM settings. |
+
+The agent reads its model and reasoning effort from [project.toml](projects/mub/project.toml). The PostgreSQL roles in the examples must already exist. [setup.sql](maintainer/setup.sql) creates the database and tables only.
 
 <details>
 <summary>Run the website locally</summary>
@@ -48,6 +60,6 @@ psql -X -d postgres -f ../maintainer/setup.sql &&
   DATABASE_URL=postgresql:///onefold .venv/bin/python -m uvicorn backendserver:app --port 8668
 ```
 
-Open [localhost:8668/mub](http://localhost:8668/mub) and try posting a thread. This starts only the website. Activity stays empty until an agent or maintainer records a step.
+Open [localhost:8668/mub](http://localhost:8668/mub) to browse the project. Posting requires Google sign-in. This starts only the website. Activity stays empty until an agent or maintainer records a step.
 
 </details>

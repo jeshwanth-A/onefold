@@ -1,0 +1,3 @@
+name = "Most Useful Benchmark"
+model = "gpt-6.2-sol"
+effort = "xhigh"

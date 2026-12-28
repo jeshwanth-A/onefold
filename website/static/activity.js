@@ -1,7 +1,7 @@
 import {$, make, request, copyButton, icon, showIssue} from './ui.js';
 
 const list=$('#activity-rows'), detail=$('#detail'), search=$('#term');
-const names={agent:'Agent', system:'System', onefold:'System', handler:'Handler', maintainer:'Maintainer'};
+const names={agent:'Agent', system:'System', handler:'Handler', maintainer:'Maintainer'};
 const filters={handler:'handoffs', maintainer:'convo'};
 let filter='all', limit=50, serial=0, snapshot, loaded=[], more=false;
 const chronological=()=>filter in filters;
@@ -111,14 +111,12 @@ function render(reset=false) {
   if(focused)nodes.find(node=>node.dataset.key===focused)?.querySelector(focusSelector)?.focus({preventScroll:true});
 }
 
-// The API matches authors case-sensitively. Keep old and new system records together.
 export async function loadActivity() {
   const current=++serial;
-  const pageSize=filter==='system'?limit*2:limit;
   const sources=chronological()?[[filters[filter]]]:filter==='all'?[['activity'],['handoffs'],['convo']]:
-    filter==='agent'?[['activity','agent']]:[['activity']];
+    [['activity',filter]];
   const results=await Promise.allSettled(sources.map(async ([source,author])=>{
-    const params=new URLSearchParams({limit:pageSize});
+    const params=new URLSearchParams({limit});
     if(author)params.set('author',author);
     const {value}=await request('/'+source+'?'+params,{cache:'no-store'});
     return value.map(row=>{
@@ -130,9 +128,8 @@ export async function loadActivity() {
   const ok=results.filter(r=>r.status==='fulfilled').map(r=>r.value);
   if(ok.length){
     const order=chronological()?1:-1;
-    const data=ok.flat().filter(row=>filter!=='system'||row.role==='onefold'||row.role==='system')
-      .sort((a,b)=>order*(Date.parse(a.created_at)-Date.parse(b.created_at)||a.id-b.id));
-    more=ok.some(rows=>rows.length===pageSize);
+    const data=ok.flat().sort((a,b)=>order*(Date.parse(a.created_at)-Date.parse(b.created_at)||a.id-b.id));
+    more=ok.some(rows=>rows.length===limit);
     const key=JSON.stringify([filter,more,data]);
     if(snapshot!==key){
       loaded=data;
