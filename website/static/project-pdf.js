@@ -2,7 +2,7 @@
 importScripts('./vendor/pdfkit-0.21.0.js');
 
 const sections = {
-  activity:'Activity', handoffs:'Handoffs', convo:'Conversation',
+  worksnaps:'Worksnaps',
   discussions:'Discussions', offerings:'Offerings', contributions:'Contributions',
 };
 const ink = '#20232b', muted = '#596271', accent = '#31634f';
@@ -10,8 +10,8 @@ const margin = 46;
 const date = value => new Date(value).toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
 
 function record(feed, row, offerings) {
-  const author = row.author?.toLowerCase() === 'system' ? 'System' : row.author;
-  const detail = [author || row.user_name, '#' + row.id, date(row.created_at)];
+  if (feed === 'worksnaps') return [row.heading, row.summary];
+  const detail = [row.user_name, '#' + row.id, date(row.created_at)];
   let text = row.content;
   if (feed === 'discussions') {
     if (row.parent_id != null) detail.push('Reply to #' + row.parent_id);
@@ -39,9 +39,9 @@ async function createPDF({project, title, generated, feeds}) {
   doc.on('data', chunk => chunks.push(chunk));
   doc.on('end', () => postMessage(new Blob(chunks, {type:'application/pdf'})));
   doc.registerFont('Inter', new Uint8Array(await response.arrayBuffer()));
-  // Keep exact strings, IDs, timestamps and reply links, even after line wrapping.
+  // Attach the same public content, independent of PDF line wrapping.
   doc.file(new TextEncoder().encode(JSON.stringify(feeds)), {
-    name:project + '.json', type:'application/json', description:'Original public records',
+    name:project + '.json', type:'application/json', description:'Public project records',
   });
 
   let page = 0, section = '', size = 10, color = ink;
@@ -97,11 +97,12 @@ async function createPDF({project, title, generated, feeds}) {
   doc.y += 6;
   const total = Object.values(feeds).reduce((sum, rows) => sum + rows.length, 0);
   const countLabel = total === 1 ? '1 public record' : total.toLocaleString('en-US') + ' public records';
-  await paragraph(`${countLabel}   ·   Original data attached as ${project}.json`, 9, muted);
+  await paragraph(`${countLabel}   ·   Data attached as ${project}.json`, 9, muted);
   const offerings = new Map(feeds.offerings.map(row => [row.id, row.name]));
   for (const [feed, label] of Object.entries(sections)) {
     section = label;
-    const rows = feeds[feed].sort((a, b) => a.id - b.id);
+    const rows = feeds[feed];
+    if (feed !== 'worksnaps') rows.sort((a, b) => a.id - b.id);
     reserve(100);
     if (doc.y > doc.page.margins.top) doc.y += 18;
     doc.outline.addItem(label, {top:doc.y - 10});
@@ -119,7 +120,7 @@ async function createPDF({project, title, generated, feeds}) {
       rule(doc.y);
       doc.y += 8;
       const [meta, body] = record(feed, row, offerings);
-      await paragraph(meta, 8.6, accent);
+      await paragraph(meta, feed === 'worksnaps' ? 11 : 8.6, accent);
       doc.y += 2;
       await paragraph(body, 10, ink);
       doc.y += 10;

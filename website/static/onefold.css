@@ -134,7 +134,6 @@ html.of-project-view #onefold-project {height:100dvh;margin:0;border-radius:0}
   & .mobile-tabs {display:none}
   & .column {display:grid;grid-template-rows:var(--tabs) minmax(0,1fr) var(--foot);min-height:0;min-width:0;position:relative}
   & .rail {background:#151619;position:relative;z-index:1}
-  & .activity-rail {grid-template-columns:1.26fr .68fr .92fr 1.06fr 1.08fr 1.29fr}
   & .funds-rail {grid-template-columns:1fr 1fr}
   & .talk-rail {grid-template-columns:2fr 1fr}
   & .rail .cell,& .mobile-tabs .cell {position:relative;gap:.56em;font-size:.945em;color:#a8aab1;letter-spacing:-.016em;font-weight:475}
@@ -143,7 +142,7 @@ html.of-project-view #onefold-project {height:100dvh;margin:0;border-radius:0}
   & .cell-static .icon {width:1.18em;height:1.18em}
   & .rail .cell[aria-pressed=true],& .mobile-tabs .cell[aria-pressed=true] {color:#f9f9fa;font-weight:565;background:#191a1d}
   & .rail .cell[aria-pressed=true]:after,& .mobile-tabs .cell[aria-pressed=true]:after {content:"";position:absolute;bottom:-1px;left:0;right:0;height:2px;background:var(--accent)}
-  & .rail .cell[aria-pressed=true]>.icon,& .activity-rail .cell[aria-pressed=true] {color:var(--accent)}
+  & .rail .cell[aria-pressed=true]>.icon,& .cell-static .icon {color:var(--accent)}
   & .sheet {min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;overflow-wrap:anywhere;scrollbar-width:none}
   & .sheet::-webkit-scrollbar {display:none}
   & .author {font-weight:585;letter-spacing:-.023em;color:#f4f4f5;overflow-wrap:anywhere}
@@ -221,10 +220,10 @@ html.of-project-view #onefold-project {height:100dvh;margin:0;border-radius:0}
   & .of-menu .eyelabel,& .meta,& .secondary {color:#a7aab4}
   & .form-row .of-btn {margin-block:auto}
   & .choice:has(:checked) {background:#26362e}
-  & .frame.focused>.column:not(.activity) {display:none}
-  & .frame.focused>.activity {grid-column:1/-1}
+  & .frame.focused>.column:not(.worksnaps) {display:none}
+  & .frame.focused>.worksnaps {grid-column:1/-1}
 
-  & .frame.focused>.activity .activity-rail {grid-template-columns:1fr repeat(5,minmax(0,1fr))}
+  & .frame.focused .worksnap {padding-inline:max(var(--pad), (100% - 72ch) / 2)}
   & .frame .mobile-only {display:none}
   & .project-info .mobile-about {display:none}
 }
@@ -265,7 +264,6 @@ html.of-project-view #onefold-project {height:100dvh;margin:0;border-radius:0}
   #onefold-project .group .repo .icon {width:1em;height:1em}
   #onefold-project .request-name {font-size:1.02em;gap:.45em}
   #onefold-project .request-name .go {width:.92em;height:.92em}
-  #onefold-project .activity-rail {grid-template-columns:1.18fr .6fr .85fr 1.04fr 1.1fr 1.4fr}
 }
 @container ofProject (max-width:800px){
   #onefold-project .quick-search kbd {display:none}
@@ -289,15 +287,11 @@ html.of-project-view #onefold-project {height:100dvh;margin:0;border-radius:0}
   #onefold-project .frame .title-cell {flex-direction:row;gap:.45em!important}
   #onefold-project .frame .title-cell b {font-size:1.08em}
   #onefold-project .frame .title-cell .icon,#onefold-project .frame .member .icon {display:block}
-  #onefold-project .frame .mobile-tabs {display:grid;grid-column:1/-1;grid-template-columns:1fr 1fr 1.32fr 1.21fr .66fr}
+  #onefold-project .frame .mobile-tabs {display:grid;grid-column:1/-1;grid-template-columns:1.16fr 1fr 1.35fr 1.17fr .6fr}
   #onefold-project .frame .mobile-tabs .cell {font-size:.865em;letter-spacing:-.03em}
   #onefold-project .column,#onefold-project .frame.focused>.column {display:none;border:0}
   #onefold-project .frame .column.front,#onefold-project .frame.focused>.column.front {display:grid;grid-column:1/-1;grid-template-rows:minmax(0,1fr) var(--foot)}
-  #onefold-project .frame .column.activity.front {grid-template-rows:var(--tabs) minmax(0,1fr) var(--foot)}
-  #onefold-project .column:not(.activity) .rail,#onefold-project .frame .cell-static,#onefold-project .tools .expand-control {display:none}
-  #onefold-project .frame .activity-rail {grid-template-columns:.6fr .85fr 1fr 1.04fr 1.38fr}
-  #onefold-project .frame .activity-rail .cell:nth-child(2){border-left:0}
-  #onefold-project .frame .rail .cell {font-size:.9em}
+  #onefold-project .column .rail,#onefold-project .tools .expand-control {display:none}
   #onefold-project .frame .tools.search-tools {grid-template-columns:var(--foot) minmax(0,1fr) var(--foot)}
   #onefold-project .frame .request-name .icon:not(.go),#onefold-project .frame .request-name .go {display:block}
   #onefold-project .frame .file-row {min-height:44px}
@@ -367,16 +361,9 @@ html[data-page="mub"] .home-only {display:none!important}
   & .inbox-item>div {display:flex;gap:1em;align-items:baseline}
   & .inbox-item p {margin-top:.2em;white-space:pre-wrap}
   & .inline-reply .of-btn {margin-left:0}
-  & .entry {display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr;border-bottom:1px solid var(--line);min-width:0}
-  & .entry .entry-open {grid-area:1/1/3/3;min-width:0;border-radius:0;display:block;width:100%;text-align:left;padding:0 var(--pad) .84em}
-  & .entry .entry-open:hover {background:#17181b}
-  & .entry .meta-line {display:flex;align-items:center;min-height:2.75em;padding-right:2.8em;gap:.5em}
-  & .entry .meta-line time {font-variant-numeric:tabular-nums}
-  & .entry .message {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;color:#dcdee3}
-  & .entry .message.snippet {font: .915em/1.58 var(--mono);letter-spacing:-.01em}
-  & .entry .icon-btn {grid-area:1/2;position:relative;align-self:start;border-left:1px solid var(--soft);border-bottom:1px solid var(--soft);border-radius:0;width:3em;height:3em}
-  & .entry .icon-btn .icon {width:1.1em}
-  & .entry.chat-event .message {display:block}
+  & .worksnap {padding:1.15em var(--pad);border-bottom:1px solid var(--soft)}
+  & .worksnap h3 {font-size:1.1em;font-weight:600;line-height:1.38;text-wrap:pretty}
+  & .worksnap .summary {margin-top:.4em;white-space:pre-wrap;text-wrap:pretty;color:#c9cbd2}
   & .more {display:block;width:100%;border-radius:0;text-align:center;padding:.9em;color:var(--quiet);border-bottom:1px solid var(--soft)}
   & .more:hover {background:var(--soft);color:var(--ink)}
   & .issue {color:#dfaaaa;font-size:.9em;padding:.68em var(--pad);border-bottom:1px solid var(--soft)}
@@ -393,7 +380,6 @@ html[data-page="mub"] .home-only {display:none!important}
   & #resource-info .threadline time {margin-left:auto}
   & #resource-info .contributor p {overflow-wrap:anywhere;white-space:pre-wrap}
   & .threadline time {margin-left:auto}
-  & .entry-open .author {font-size:.97em}
   & .request-name .go {flex-shrink:0}
   & #file-viewer-title {word-break:break-word}
   & .of-menu {z-index:12}

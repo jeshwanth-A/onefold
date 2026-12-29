@@ -36,7 +36,7 @@ def load_user(session: str | None = Cookie(default=None)):
         user = conn.execute("""
             select u.id,u.user_name,u.google_sub,u.email,u.role,u.created_at from sessions s left join users u on u.id = s.user_id 
             where s.token_hash = %s and s.expires_at > NOW()
-        """,(token_hash,) 
+        """,(token_hash,)
         ).fetchone()
     if user is None : 
         raise HTTPException(401, "Please sign in")
@@ -119,19 +119,13 @@ class offerPost(BaseModel):
     request : str
     message : str 
 
-@app.get("/activity")
-def get_activity(author:str | None = None, limit :int = 50):
+@app.get("/worksnaps")
+def get_worksnaps(limit :int = 50):
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
-        if author is None: 
-            return conn.execute("""
-                select * from activity order by id desc limit %s
-            """,(limit,)
-            ).fetchall()
-        else : 
-            return conn.execute(""" 
-                select * from activity where author = %s order by id desc limit %s
-            """,(author,limit)
-            ).fetchall()
+        return conn.execute("""
+            select id, heading, summary  from worksnaps where approval = 'passed' order by id desc limit %s
+        """,(limit,)
+        ).fetchall()
 
 @app.post("/discuss")
 # could be post or reply
@@ -140,7 +134,7 @@ def post_discussion(post:NewPost,user: dict = Depends(load_user)):
         return conn.execute("""
             insert into discussions (parent_id,user_id,user_name,message) values (%s,%s,%s,%s) returning *
             """,(post.parent_id,user["id"],user["user_name"],post.message)
-        ).fetchone() 
+        ).fetchone()
 
 @app.post("/discussions/like")
 def like_discussion(target_id:int,user: dict = Depends(load_user)):
@@ -154,28 +148,12 @@ def like_discussion(target_id:int,user: dict = Depends(load_user)):
 def get_discussion():
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
         return conn.execute("""
-            select * from discussions order by id desc 
+            select * from discussions where user_name != 'agent' or approval='passed' order by id desc 
         """
         ).fetchall()
 
-@app.get("/handoffs")
-def get_handoffs(limit :int = 50):
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :  
-        return conn.execute(""" 
-            select * from handoff order by id desc limit %s
-        """,(limit,)
-        ).fetchall()
-
-@app.get("/convo")
-def get_convo(limit :int = 50):
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :  
-        return conn.execute(""" 
-            select * from maintainer order by id desc limit %s
-        """,(limit,)
-        ).fetchall()
-
 @app.get("/contributions")
-def get_contributions(limit :int = 50):
+def get_contributions():
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :  
         return conn.execute(""" 
             select * from contributions order by id desc 
@@ -186,7 +164,7 @@ def get_contributions(limit :int = 50):
 def get_offerings():
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :  
         return conn.execute(""" 
-            select * from offerings order by id 
+            select * from offerings where approval = 'passed' order by id 
         """
         ).fetchall()
 

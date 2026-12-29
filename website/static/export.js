@@ -1,17 +1,17 @@
 import {$, request} from './ui.js';
 
-const activityFeeds = ['activity', 'handoffs', 'convo'];
-const publicFeeds = [...activityFeeds, 'discussions', 'offerings', 'contributions'];
+const publicFeeds = ['worksnaps', 'discussions', 'offerings', 'contributions'];
 
 // The API supports LIMIT but no offset. Each response replaces the previous
 // prefix. A short response means we've reached the end, even with gaps in IDs.
 async function readAll(feed) {
-  const limited = activityFeeds.includes(feed) || feed === 'contributions';
+  const limited = feed === 'worksnaps';
   for (let limit = 1000; ; limit *= 2) {
     const path = '/' + feed + (limited ? '?limit=' + limit : '');
     const {value} = await request(path, {cache:'no-store', signal:AbortSignal.timeout(90000)});
     if (!Array.isArray(value)) throw new Error('Invalid feed');
-    if (!limited || value.length < limit) return value;
+    if (!limited) return value;
+    if (value.length < limit) return value.map(({heading, summary}) => ({heading, summary}));
   }
 }
 
@@ -20,18 +20,12 @@ async function loadFeeds(feeds) {
   return Object.fromEntries(feeds.map((feed, i) => [feed, rows[i]]));
 }
 
-export async function allActivityText() {
-  const data = await loadFeeds(activityFeeds).catch(() => {
-    throw new Error('Couldn’t load all activity. Try again.');
+export async function allWorksnapsText() {
+  const rows = await readAll('worksnaps').catch(() => {
+    throw new Error('Couldn’t load all worksnaps. Try again.');
   });
-  const labels = {activity:'Activity', handoffs:'Handoff', convo:'Conversation'};
-  const entries = activityFeeds.flatMap(feed => data[feed].map(row => ({
-    time:Date.parse(row.created_at), id:row.id,
-    text:`[${row.created_at}] ${labels[feed]} #${row.id} · ${row.author.toLowerCase()==='system'?'System':row.author}\n${row.content}`,
-  })));
-  if (!entries.length) throw new Error('No activity to copy yet.');
-  entries.sort((a, b) => a.time - b.time || a.id - b.id);
-  return entries.map(entry => entry.text).join('\n\n');
+  if (!rows.length) throw new Error('No worksnaps to copy yet.');
+  return rows.map(({heading, summary}) => heading + '\n' + summary).join('\n\n');
 }
 
 // Load the PDF engine only on download. Long runs can span hundreds of pages.

@@ -34,6 +34,7 @@ CREATE TABLE discussions (
     user_id BIGINT NOT NULL REFERENCES users(id),
     user_name TEXT NOT NULL REFERENCES users(user_name),
     message TEXT NOT NULL,
+    approval TEXT NOT NULL DEFAULT 'unchecked',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     likes INTEGER NOT NULL DEFAULT 0 CHECK (likes >= 0)
 );
@@ -52,6 +53,7 @@ CREATE TABLE offerings (
     received TEXT NOT NULL,
     needed TEXT NOT NULL,
     status TEXT NOT NULL,
+    approval TEXT NOT NULL DEFAULT 'unchecked', 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -99,3 +101,32 @@ CREATE TABLE memberships (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     ends_in TIMESTAMPTZ NOT NULL
 );
+
+CREATE TABLE worksnaps (
+    id BIGSERIAL PRIMARY KEY,
+    heading TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    data TEXT NOT NULL,
+    approval TEXT NOT NULL DEFAULT 'unchecked',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE FUNCTION reset_approval() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.approval  := 'unchecked';
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER offerings_approval
+BEFORE UPDATE OF name, reason, received, needed, status
+ON offerings
+FOR EACH ROW
+EXECUTE FUNCTION reset_approval();
+
+CREATE TRIGGER worksnaps_approval
+BEFORE UPDATE OF heading, summary, data
+ON worksnaps
+FOR EACH ROW
+EXECUTE FUNCTION reset_approval();

@@ -55,27 +55,22 @@
     <footer class="home-only">More projects coming soon. <button data-member>Become a member to support Onefold.</button></footer>
 
     <nav class="mobile-tabs" aria-label="Project views">
-      <button class="cell" data-mobile="activity" aria-pressed="true">Activity</button>
+      <button class="cell" data-mobile="worksnaps" aria-pressed="true">Worksnaps</button>
       <button class="cell" data-mobile="offerings" aria-pressed="false">Offerings</button>
       <button class="cell" data-mobile="contributions" aria-pressed="false">Contributions</button>
       <button class="cell" data-mobile="discussions" aria-pressed="false">Discussions</button>
       <button class="cell" data-mobile="files" aria-pressed="false">Files</button>
     </nav>
-    <section class="column activity front" aria-label="Activity">
-      <div class="rail activity-rail" role="group" aria-label="Filter activity">
-        <h2 class="cell-static"><i data-icon="pulse"></i>Activity</h2>
-        <button class="cell" data-filter="all" aria-pressed="true">All</button>
-        <button class="cell" data-filter="agent" aria-pressed="false">Agent</button>
-        <button class="cell" data-filter="system" title="System records" aria-pressed="false">System</button>
-        <button class="cell" data-filter="handler" title="Handoffs with the handler" aria-pressed="false">Handler</button>
-        <button class="cell" data-filter="maintainer" title="Conversations with the maintainer" aria-pressed="false">Maintainer</button>
+    <section class="column worksnaps front" aria-label="Worksnaps">
+      <div class="rail">
+        <h2 class="cell-static"><i data-icon="pulse"></i>Worksnaps</h2>
       </div>
-      <div class="sheet" id="activity-rows" role="region" aria-label="Activity entries"><p class="empty">Loading…</p></div>
+      <div class="sheet" id="worksnap-rows" tabindex="0" role="region" aria-label="Worksnaps"><p class="empty">Loading…</p></div>
       <div class="tools search-tools">
         <button class="icon-btn" id="pdf-info" aria-label="Download project PDF" title="Download project PDF" aria-haspopup="dialog"><i data-icon="download"></i></button>
-        <label class="quick-search"><i data-icon="search"></i><input type="text" id="term" aria-label="Search activity" placeholder="Search activity…" autocomplete="off" maxlength="160"><kbd aria-hidden="true">/</kbd><button class="icon-btn" id="clear-search" aria-label="Clear search" hidden><i data-icon="x"></i></button></label>
-        <button class="icon-btn" id="copy-all" aria-label="Copy activity" title="Copy activity"><i data-icon="copy"></i></button>
-        <button class="icon-btn expand-control" id="expand" aria-pressed="false" aria-label="Expand activity" title="Expand activity"><i data-icon="expand"></i></button>
+        <label class="quick-search"><i data-icon="search"></i><input type="text" id="term" aria-label="Search worksnaps" placeholder="Search worksnaps…" autocomplete="off" maxlength="160"><kbd aria-hidden="true">/</kbd><button class="icon-btn" id="clear-search" aria-label="Clear search" hidden><i data-icon="x"></i></button></label>
+        <button class="icon-btn" id="copy-all" aria-label="Copy all worksnaps" title="Copy all worksnaps"><i data-icon="copy"></i></button>
+        <button class="icon-btn expand-control" id="expand" aria-pressed="false" aria-label="Expand worksnaps" title="Expand worksnaps"><i data-icon="expand"></i></button>
       </div>
     </section>
     <section class="column resources" aria-label="Project resources">
@@ -152,7 +147,7 @@
   <div class="modal-body">
     <p>Onefold is an open research lab. A maintainer gives an AI agent a goal and a computer to work on. The agent runs experiments, records what happened and asks for help when it gets stuck.</p>
     <p>Our first project is <strong>MUB</strong>, the Most Useful Benchmark. We’re testing how the agent works before it starts designing the benchmark.</p>
-    <p>Follow each step in Activity, see what resources the agent needs in Offerings and suggest a test in Discussions.</p>
+    <p>Read progress updates in Worksnaps, see what the agent needs in Offerings and suggest a test in Discussions.</p>
     <a class="button" href="https://github.com/jeshwanth-A/onefold" target="_blank" rel="noopener noreferrer"><i data-icon="github"></i>Read source</a>
   </div>
 </dialog>
@@ -168,7 +163,7 @@
   <div class="modal-head of-row"><h2 id="project-title">Most Useful Benchmark</h2><span class="grow"></span><button class="icon-btn close" aria-label="Close"><i data-icon="x"></i></button></div>
   <div class="modal-body">
     <p>Which AI model works best for the tasks you do every day?</p>
-    <p>Follow the agent’s work in Activity or suggest a test in Discussions.</p>
+    <p>Follow the agent’s progress in Worksnaps or suggest a test in Discussions.</p>
     <a class="of-btn" href="https://github.com/onefoldprojects/mub" target="_blank" rel="noopener noreferrer">MUB repo <i data-icon="arrowUpRight"></i></a>
     <a class="of-btn" href="/">All projects</a>
   </div>
@@ -176,19 +171,14 @@
 <dialog id="pdf-dialog" aria-labelledby="pdf-title">
   <div class="modal-head of-row"><h2 id="pdf-title">Download project PDF</h2><span class="grow"></span><button class="icon-btn close" aria-label="Close"><i data-icon="x"></i></button></div>
   <div class="modal-body">
-    <p>Download all MUB activity, handoffs, conversations, discussions, offerings and contributions. The PDF includes the original records as JSON.</p>
-    <p class="secondary">Filters don’t affect the export. Files, inbox messages and individual offers are excluded.</p>
+    <p>Download all MUB worksnaps, discussions, offerings and contributions. The PDF includes a JSON copy.</p>
+    <p class="secondary">Search doesn’t affect the export. Files, inbox messages and individual offers are excluded.</p>
     <div class="of-row form-row">
       <button class="of-btn close">Cancel</button>
       <button id="download-all" class="of-btn primary right"><i data-icon="download"></i><span>Download PDF</span></button>
     </div>
     <p id="pdf-error" role="alert" hidden></p>
   </div>
-</dialog>
-<dialog id="detail" class="reader event-dialog" aria-labelledby="detail-title">
-  <div class="modal-head of-row"><h2 id="detail-title">Activity</h2><span class="grow"></span><button class="of-btn" id="raw" hidden>Raw</button><button id="copy" class="icon-btn" aria-label="Copy message"><i data-icon="copy"></i></button><button class="icon-btn close" aria-label="Close"><i data-icon="x"></i></button></div>
-  <div class="event-meta"></div>
-  <pre class="event-text" id="event-text"></pre>
 </dialog>
 <dialog id="file-viewer" class="reader event-dialog" aria-labelledby="file-viewer-title">
   <div class="modal-head of-row"><h2 id="file-viewer-title">File</h2><span class="grow"></span><button class="icon-btn" id="file-copy" aria-label="Copy file" disabled><i data-icon="copy"></i></button><button id="file-download" class="icon-btn" aria-label="Download file" disabled><i data-icon="download"></i></button><button class="icon-btn close" aria-label="Close"><i data-icon="x"></i></button></div>

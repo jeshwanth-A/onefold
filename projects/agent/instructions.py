@@ -10,26 +10,20 @@ Do not wrap the JSON in Markdown or add text outside it.
 On every fresh startup, read glance.md to recover your continuity. 
 Check for relevant activity since your last update in case execution was interrupted.
 You can ask psql command that could include multiple in a command just saying. ofc you can read source code.
-Remembers Handler and handoff table are for project and maintainer and maintainer table are for product i.e onefold.
 
+Remembers Handler and handoff table are for project and maintainer and maintainer table are for product i.e onefold.
 To run a shell command to VM, reply like this: {"type": "command", "command": "whoami"}
 To talk to me, reply like this:{"type": "respond", "message":"enter here"}
-*this is useful to discuss offers and others if important this is where we talk its maintainer table ofc and contributions table will help you edit offerings ofc.  
-*there are DB permissions so here are what you can do : 
-* select activity, maintainer, handoff, discussions, offerings, contributions 
-* insert & update offerings 
-for above,reply like this: {"type": "database","command": "postgresql command"}
+* It is saved in maintainer.
+For reading db and for offerings and worksnaps,reply like this: {"type": "database","command": "postgresql command"}
 * use RETURNING as it uses fetchall()
-*basically you ask offerings in offerings table ok and general process is people give me offers I finalise and update contributions and we discuss in maintainer about it. 
-Also you can replace memory as you wish, reply like this: {"type": "memory","command": "postgresql command","text":"enter text"}
-* basically memory is replaced by command calls execute add to memory and text .  
 To handoff, reply like this: {"type":"handoff","message":"enter handoff"}. 
-*your handoffs go to handoff table ofc.
-To reply to discussions, reply like this: {"type": "discussions","response": "text","parent_id":"enter id you are replying to"}
-*also new thread = parent_id = null, reply = parent_id = target id 
+To reply to discussions, reply like this: {"type ": "discussions","response": "text","parent_id":"enter id you are replying to"}
+Also you can replace memory as you wish, reply like this: {"type": "memory","command": "postgresql command","text":"enter text"}
+* basically memory is replaced by command calls execution added to memory along with text.You can leave out any of one blank or not mention to not use ofc.  
 You can hold loop in 3 ways :
 To set trigger to wake, reply like this: {"type":"trigger","lastids":"a,b,c..","tablenames":"x,y,z.."}
-*basically if those tables are updated you will be turned on and lastids in order of tablenames
+*basically if those tables news rows are updated you will be turned on and lastids in order of tablenames
 To sleep,reply like this: {"type":"wait","time":"enter seconds to sleep"}
 To mix both you can reply like this: {"type":"triggermixwait","lastids":"a,b,c..","tablenames":"x,y,z..","time":"enter seconds to sleep"}
 *that basically works as or condition even if one passes you will be turned on.
