@@ -4,7 +4,7 @@ import {loadDiscussions} from './discussions.js';
 import {loadOfferings,offeringName} from './offerings.js';
 import {loadContributors} from './contributors.js';
 import {loadFiles} from './files.js';
-import {allWorksnapsText,downloadProject} from './export.js';
+import {allWorksnapsText} from './export.js';
 
 const frame=$('.frame'), expand=$('#expand');
 const views={mobile:'worksnaps',resource:'offerings',community:'discussions'};
@@ -38,8 +38,6 @@ for(const b of document.querySelectorAll('[data-mobile],[data-resource],[data-co
   b.onclick=()=>selectView(b.dataset.mobile||b.dataset.resource||b.dataset.community);
 }
 $('#project').onclick=()=>$('#project-dialog').showModal();
-$('#pdf-info').onclick=()=>$('#pdf-dialog').showModal();
-$('#download-all').onclick=downloadProject;
 copyButton($('#copy-all'),allWorksnapsText);
 expand.onclick=()=>focusWorksnaps(!frame.classList.contains('focused'));
 document.addEventListener('keydown',event=>{

@@ -1,13 +1,16 @@
-import {$, make, request, showIssue} from './ui.js';
+import {$, make, request, showIssue, stamp} from './ui.js';
 
 const list = $('#worksnap-rows'), search = $('#term');
 const pageSize = 50;
 let limit = pageSize, pending = 0, rows = [], snapshot, more = false;
 
-function worksnap({id, heading, summary}) {
+function worksnap({id, heading, summary, created_at}) {
   const item = make('article', 'worksnap');
   item.dataset.id = id;
-  item.append(make('h3', '', heading), make('p', 'summary', summary));
+  const header = make('div', 'worksnap-head');
+  header.append(make('h3', '', heading));
+  if (created_at) header.append(stamp(created_at));
+  item.append(header, make('p', 'summary', summary));
   return item;
 }
 
@@ -46,7 +49,7 @@ export async function loadWorksnaps(count = limit) {
     // Request one extra row so an exact page never shows a dead load button.
     const {value} = await request('/worksnaps?limit=' + (count + 1), {cache:'no-store'});
     if (pending !== count) return;
-    const next = value.slice(0, count).map(({id, heading, summary}) => ({id, heading, summary}));
+    const next = value.slice(0, count).map(({id, heading, summary, created_at}) => ({id, heading, summary, created_at}));
     const key = JSON.stringify([next, value.length > count]);
     limit = count;
     showIssue(list, '');

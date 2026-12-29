@@ -67,7 +67,6 @@
       </div>
       <div class="sheet" id="worksnap-rows" tabindex="0" role="region" aria-label="Worksnaps"><p class="empty">Loading…</p></div>
       <div class="tools search-tools">
-        <button class="icon-btn" id="pdf-info" aria-label="Download project PDF" title="Download project PDF" aria-haspopup="dialog"><i data-icon="download"></i></button>
         <label class="quick-search"><i data-icon="search"></i><input type="text" id="term" aria-label="Search worksnaps" placeholder="Search worksnaps…" autocomplete="off" maxlength="160"><kbd aria-hidden="true">/</kbd><button class="icon-btn" id="clear-search" aria-label="Clear search" hidden><i data-icon="x"></i></button></label>
         <button class="icon-btn" id="copy-all" aria-label="Copy all worksnaps" title="Copy all worksnaps"><i data-icon="copy"></i></button>
         <button class="icon-btn expand-control" id="expand" aria-pressed="false" aria-label="Expand worksnaps" title="Expand worksnaps"><i data-icon="expand"></i></button>
@@ -166,18 +165,6 @@
     <p>Follow the agent’s progress in Worksnaps or suggest a test in Discussions.</p>
     <a class="of-btn" href="https://github.com/onefoldprojects/mub" target="_blank" rel="noopener noreferrer">MUB repo <i data-icon="arrowUpRight"></i></a>
     <a class="of-btn" href="/">All projects</a>
-  </div>
-</dialog>
-<dialog id="pdf-dialog" aria-labelledby="pdf-title">
-  <div class="modal-head of-row"><h2 id="pdf-title">Download project PDF</h2><span class="grow"></span><button class="icon-btn close" aria-label="Close"><i data-icon="x"></i></button></div>
-  <div class="modal-body">
-    <p>Download all MUB worksnaps, discussions, offerings and contributions. The PDF includes a JSON copy.</p>
-    <p class="secondary">Search doesn’t affect the export. Files, inbox messages and individual offers are excluded.</p>
-    <div class="of-row form-row">
-      <button class="of-btn close">Cancel</button>
-      <button id="download-all" class="of-btn primary right"><i data-icon="download"></i><span>Download PDF</span></button>
-    </div>
-    <p id="pdf-error" role="alert" hidden></p>
   </div>
 </dialog>
 <dialog id="file-viewer" class="reader event-dialog" aria-labelledby="file-viewer-title">

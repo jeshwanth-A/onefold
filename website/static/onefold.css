@@ -201,7 +201,7 @@ html.of-project-view #onefold-project {height:100dvh;margin:0;border-radius:0}
   & .tools {border-top:1px solid var(--line);background:#151619;grid-template-columns:minmax(0,1fr);min-width:0}
   & .tools>button {width:100%;height:100%;gap:.6em;color:#e3e4e8;font-size:.96em;font-weight:510;white-space:nowrap}
   & .tools>button .icon {height:1.14em;width:1.14em;color:var(--accent);stroke-width:2}
-  & .tools.search-tools {grid-template-columns:var(--foot) minmax(0,1fr) var(--foot) var(--foot)}
+  & .tools.search-tools {grid-template-columns:minmax(0,1fr) var(--foot) var(--foot)}
   & .tools.search-tools .icon-btn {font-size:1em}
   & .tools.search-tools .icon-btn .icon {color:#b4b6bf;stroke-width:1.7}
   & .quick-search {padding-inline:var(--pad) .85em;gap:.75em;min-width:0;justify-content:flex-start}
@@ -292,7 +292,7 @@ html.of-project-view #onefold-project {height:100dvh;margin:0;border-radius:0}
   #onefold-project .column,#onefold-project .frame.focused>.column {display:none;border:0}
   #onefold-project .frame .column.front,#onefold-project .frame.focused>.column.front {display:grid;grid-column:1/-1;grid-template-rows:minmax(0,1fr) var(--foot)}
   #onefold-project .column .rail,#onefold-project .tools .expand-control {display:none}
-  #onefold-project .frame .tools.search-tools {grid-template-columns:var(--foot) minmax(0,1fr) var(--foot)}
+  #onefold-project .frame .tools.search-tools {grid-template-columns:minmax(0,1fr) var(--foot)}
   #onefold-project .frame .request-name .icon:not(.go),#onefold-project .frame .request-name .go {display:block}
   #onefold-project .frame .file-row {min-height:44px}
   #onefold-project .frame .summary,#onefold-project .frame .teaser {font-size:1em}
@@ -362,7 +362,9 @@ html[data-page="mub"] .home-only {display:none!important}
   & .inbox-item p {margin-top:.2em;white-space:pre-wrap}
   & .inline-reply .of-btn {margin-left:0}
   & .worksnap {padding:1.15em var(--pad);border-bottom:1px solid var(--soft)}
-  & .worksnap h3 {font-size:1.1em;font-weight:600;line-height:1.38;text-wrap:pretty}
+  & .worksnap-head {display:flex;align-items:baseline;gap:.75em}
+  & .worksnap h3 {font-size:1.1em;font-weight:600;line-height:1.38;text-wrap:pretty;min-width:0;overflow-wrap:anywhere}
+  & .worksnap-head time {flex-shrink:0}
   & .worksnap .summary {margin-top:.4em;white-space:pre-wrap;text-wrap:pretty;color:#c9cbd2}
   & .more {display:block;width:100%;border-radius:0;text-align:center;padding:.9em;color:var(--quiet);border-bottom:1px solid var(--soft)}
   & .more:hover {background:var(--soft);color:var(--ink)}

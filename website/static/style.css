@@ -81,8 +81,6 @@ svg, .icon {flex-shrink: 0; width: 1.125rem; height: 1.125rem; display: block}
 #terrain {position:absolute; right:0; top:0; width:72%; height:100%; pointer-events:none; z-index:-1; mask-image: linear-gradient(90deg, transparent 0%, #0009 23%, black 50%, black 90%, #000a)}
 .project {height:11.3rem; display:flex; align-items:center; justify-content:space-between; gap:1rem}
 .project-info {display:grid; gap:.45rem}
-#download-all {border-color:#58504c; box-shadow:0 .2rem .6rem #10111359}
-#download-all svg {color:var(--accent)}
 .project-line {display:flex; align-items:center; gap:1.05rem}
 h1 {font-size:3.55rem; letter-spacing:-.06em; font-weight:640; line-height:1.08}
 .project p {font-size:1.23rem; letter-spacing:-.026em; color:#babbc2; font-weight:420}
@@ -389,7 +387,6 @@ textarea {width:100%; min-height:4rem; resize:vertical; max-height:24vh}
 @media (max-width:490px) {
   .project {height:auto; padding-block:1.15rem; align-items:flex-start; flex-direction:column}
   .project-info {gap:.2rem}
-  #download-all {font-size:.82rem}
   #copy-all {margin-left:.25rem}
   #offerings table, #contributors table {font-size:.855rem}
   #contributors :is(th, td) {padding-inline:.32rem}
