@@ -123,7 +123,7 @@ class offerPost(BaseModel):
 def get_worksnaps(limit :int = 50):
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
         return conn.execute("""
-            select id, heading, summary  from worksnaps where approval = 'passed' order by id desc limit %s
+            select id, heading, summary, created_at from worksnaps where approval = 'passed' order by id desc limit %s
         """,(limit,)
         ).fetchall()
 
