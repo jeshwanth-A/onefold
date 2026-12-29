@@ -38,5 +38,10 @@ ON discussions TO website_role;
 GRANT SELECT, INSERT, DELETE ON sessions TO website_role;
 GRANT USAGE ON SEQUENCE users_id_seq, discussions_id_seq, inbox_id_seq, offers_id_seq, sessions_id_seq TO website_role;
 
-
+GRANT SELECT ON activity, offers TO maintainer_role;
+GRANT INSERT ON contributions TO maintainer_role;
+GRANT INSERT,SELECT ON handoff, maintainer TO maintainer_role;
+GRANT USAGE ON handoff_id_seq, maintainer_id_seq, contributions_id_seq TO maintainer_role;
+GRANT SELECT, UPDATE (approval) ON offerings, discussions, worksnaps TO maintainer_role; 
+GRANT SELECT (id, user_name) ON users TO maintainer_role;
 

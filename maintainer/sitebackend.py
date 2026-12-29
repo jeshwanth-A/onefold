@@ -23,17 +23,53 @@ class contributionsPost(BaseModel):
     user_name : str
     content : str
 
+@app.get("/activity")
+def get_activity():
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn:
+        return conn.execute("""
+            select * from activity order by id desc
+        """).fetchall()
+
 @app.get("/offers")
 def get_offers():
-    with psycopg.connect(os.environ["ADMIN_DATABASE_URL"], row_factory=dict_row) as conn : 
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
         return conn.execute("""
-            select * from offers order by id
+            select * from offers order by id desc
         """
         ).fetchall()
 
+@app.get("/approvals")
+def get_approvals(tablename:str):
+    if tablename not in ["discussions","offerings","worksnaps"]:
+        return {"error":"table_name_unavailable"}
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+        return conn.execute(f"""
+            select * from {tablename} where approval = 'unchecked' order by id desc
+        """
+        ).fetchall()
+
+class approvalPost(BaseModel):
+    tablename:str
+    flag:bool
+    id : int 
+
+@app.post("/approval")
+def post_approval(post:approvalPost):
+    if post.tablename not in ["discussions","offerings","worksnaps"]:
+        return {"error":"table_name_unavailable"}
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+        if post.flag :
+            approve = 'passed'
+        else : 
+            approve = 'failed'
+        return conn.execute(f"""
+                UPDATE {post.tablename} SET approval = %s WHERE id = %s and approval = 'unchecked' returning approval
+        """,(approve, post.id)
+        ).fetchone()
+        
 @app.post("/query")
 def postquery(query:str):
-    with psycopg.connect(os.environ["ADMIN_DATABASE_URL"], row_factory=dict_row) as conn : 
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
         return conn.execute("""
             insert into maintainer (author,content) values (%s,%s) returning *
         """,("maintainer",query)
@@ -41,16 +77,15 @@ def postquery(query:str):
 
 @app.get("/convo")
 def getconvo():
-    with psycopg.connect(os.environ["ADMIN_DATABASE_URL"], row_factory=dict_row) as conn : 
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
         return conn.execute("""
             select * from maintainer order by id 
         """
         ).fetchall()
 
-
 @app.get("/gethandle")
 def gethandle(limit : int = 50):
-    with psycopg.connect(os.environ["ADMIN_DATABASE_URL"], row_factory=dict_row) as conn : 
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
         return conn.execute("""
             select * from handoff order by id desc limit %s 
         """,(limit,)
@@ -58,7 +93,7 @@ def gethandle(limit : int = 50):
 
 @app.post("/posthandle")
 def posthandle(content:str):
-    with psycopg.connect(os.environ["ADMIN_DATABASE_URL"], row_factory=dict_row) as conn : 
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
         return conn.execute("""
             insert into handoff (author,content) values (%s,%s) returning *
         """,("handler",content)
@@ -66,7 +101,7 @@ def posthandle(content:str):
 
 @app.post("/contributions")
 def contributions(post:contributionsPost):
-    with psycopg.connect(os.environ["ADMIN_DATABASE_URL"], row_factory=dict_row) as conn :
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :
         user_id = conn.execute("""
             select id from users where user_name = %s 
         """,(post.user_name,)
@@ -78,7 +113,7 @@ def contributions(post:contributionsPost):
 
 @app.get("/users")
 def getusers():
-    with psycopg.connect(os.environ["ADMIN_DATABASE_URL"], row_factory=dict_row) as conn :
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :
         return conn.execute("""
             select user_name from users  
         """).fetchall()

@@ -6,9 +6,10 @@
   <meta name="theme-color" content="#101113">
   <title>Onefold · Maintainer</title>
   <link rel="icon" href="/static/mark.svg">
-  <link rel="preload" href="/static/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css">
-  <script type="module" src="/static/app.js"></script>
+  <link rel="preload" href="/static/sono/Sono-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/static/sono/Sono-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="/static/style.css?v=approvals-2">
+  <script type="module" src="/static/app.js?v=approvals-2"></script>
 </head>
 <body>
   <header class="topbar">
@@ -19,13 +20,26 @@
       <span class="role">Maintainer</span>
     </div>
     <div class="status-bar">
+      <button id="open-activity" class="activity-btn" type="button" aria-haspopup="dialog" aria-controls="activity-dialog">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 12h5l3-9 4 18 3-9h5"/>
+        </svg>
+        Activity
+      </button>
+      <button id="open-approvals" class="activity-btn" type="button" aria-haspopup="dialog" aria-controls="approvals-dialog">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="4"/>
+          <path d="m8 12 3 3 5-6"/>
+        </svg>
+        Approvals
+      </button>
       <span id="sync-status" class="sync" data-state="idle">
         <span class="dot"></span>
         <span id="sync-label">Connecting</span>
       </span>
       <button id="refresh" class="icon-btn" type="button" title="Refresh now" aria-label="Refresh now">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>
+          <path id="refresh-icon" d="M21 12a9 9 0 1 1-2.64-6.36 M21 3v6h-6"/>
         </svg>
       </button>
     </div>
@@ -106,5 +120,51 @@
       </section>
     </div>
   </main>
+
+  <dialog id="activity-dialog" class="feed-dialog" aria-labelledby="title-activity" closedby="any">
+    <div class="panel-head">
+      <h2 id="title-activity"><span class="bar accent"></span>Activity <span id="count-activity" class="count" hidden></span></h2>
+      <form method="dialog" class="status-bar">
+        <button id="refresh-activity" class="icon-btn" type="button" title="Refresh activity" aria-label="Refresh activity">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <use href="#refresh-icon"/>
+          </svg>
+        </button>
+        <button class="icon-btn" type="submit" title="Close" aria-label="Close activity">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18"/>
+          </svg>
+        </button>
+      </form>
+    </div>
+    <div id="list-activity" class="feed" role="region" tabindex="0" aria-label="Activity entries" autofocus></div>
+  </dialog>
+
+  <dialog id="approvals-dialog" class="feed-dialog" aria-labelledby="title-approvals" closedby="any">
+    <div class="panel-head">
+      <h2 id="title-approvals"><span class="bar mint"></span>Approvals <span id="count-approvals" class="count" hidden></span></h2>
+      <form method="dialog" class="status-bar">
+        <button id="refresh-approvals" class="icon-btn" type="button" title="Refresh approvals" aria-label="Refresh approvals">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <use href="#refresh-icon"/>
+          </svg>
+        </button>
+        <button class="icon-btn" type="submit" title="Close" aria-label="Close approvals">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18"/>
+          </svg>
+        </button>
+      </form>
+    </div>
+    <div class="approval-nav">
+      <div role="tablist" aria-label="Approval queues">
+        <button type="button" id="tab-discussions" role="tab" aria-controls="list-approvals" aria-selected="true" data-table="discussions">Discussions</button>
+        <button type="button" id="tab-offerings" role="tab" aria-controls="list-approvals" aria-selected="false" data-table="offerings" tabindex="-1">Offerings</button>
+        <button type="button" id="tab-worksnaps" role="tab" aria-controls="list-approvals" aria-selected="false" data-table="worksnaps" tabindex="-1">Worksnaps</button>
+      </div>
+      <span id="msg-approvals" class="feedback" role="status"></span>
+    </div>
+    <div id="list-approvals" class="feed" role="tabpanel" tabindex="0" aria-labelledby="tab-discussions"></div>
+  </dialog>
 </body>
 </html>

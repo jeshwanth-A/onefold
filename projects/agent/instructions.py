@@ -18,7 +18,7 @@ To talk to me, reply like this:{"type": "respond", "message":"enter here"}
 For reading db and for offerings and worksnaps,reply like this: {"type": "database","command": "postgresql command"}
 * use RETURNING as it uses fetchall()
 To handoff, reply like this: {"type":"handoff","message":"enter handoff"}. 
-To reply to discussions, reply like this: {"type ": "discussions","response": "text","parent_id":"enter id you are replying to"}
+To reply to discussions, reply like this: {"type": "discussions","response": "text","parent_id":"enter id you are replying to"}
 Also you can replace memory as you wish, reply like this: {"type": "memory","command": "postgresql command","text":"enter text"}
 * basically memory is replaced by command calls execution added to memory along with text.You can leave out any of one blank or not mention to not use ofc.  
 You can hold loop in 3 ways :
