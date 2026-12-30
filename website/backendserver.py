@@ -8,6 +8,7 @@ import psycopg
 from psycopg.rows import dict_row
 import os
 import json
+import time
 from pydantic import BaseModel
 from urllib.request import Request,urlopen
 from urllib.error import HTTPError
@@ -19,22 +20,56 @@ from fastapi import Header
 from google.auth.exceptions import GoogleAuthError, TransportError
 from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2 import id_token
-
-    
+from psycopg_pool import ConnectionPool
+from contextlib import asynccontextmanager
+import threading
 
 class GoogleLogin(BaseModel):
     credential: str
     
 load_dotenv()
 STATIC = Path(__file__).resolve().parent / "static"
-app = FastAPI()
+
+pool = ConnectionPool(
+    os.environ["DATABASE_URL"],
+    min_size = 1,
+    max_size = 5,
+    timeout = 10,
+    open = False,
+    kwargs = {"row_factory" : dict_row},
+    check = ConnectionPool.check_connection,
+)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    pool.open()
+    yield
+    pool.close()
+
+app = FastAPI(lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+_cache = {}
+cache_tl = 4
+_cache_lock = threading.Lock()
+
+def cacheit(key:str,function):
+    hit = _cache.get(key)
+    if hit and time.monotonic() < hit[0]:
+        return hit[1]
+    with _cache_lock: 
+        hit = _cache.get(key)
+        if hit and time.monotonic() < hit[0]:
+            return hit[1]
+        response = function()
+        _cache[key] = (time.monotonic() + cache_tl, response)
+        return response
 
 def load_user(session: str | None = Cookie(default=None)):
     if not session:
         raise HTTPException(401, "Please sign in")
     token_hash = sha256(session.encode()).hexdigest()
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+    with pool.connection() as conn: 
         user = conn.execute("""
             select u.id,u.user_name,u.google_sub,u.email,u.role,u.created_at from sessions s left join users u on u.id = s.user_id 
             where s.token_hash = %s and s.expires_at > NOW()
@@ -123,56 +158,76 @@ class offerPost(BaseModel):
 
 @app.get("/worksnaps")
 def get_worksnaps(limit :int = 50):
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
-        return conn.execute("""
-            select id, heading, summary, created_at from worksnaps where approval = 'passed' order by id desc limit %s
-        """,(limit,)
-        ).fetchall()
+    def fetch():
+        with pool.connection() as conn:
+            return conn.execute("""
+                select id, heading, summary, created_at from worksnaps where approval = 'passed' order by id desc limit %s
+            """,(limit,)
+            ).fetchall()
+    if limit != 51 : 
+        return fetch()
+    return cacheit("worksnaps",fetch)
+
+def clearcache(key:str,function):
+    result = function()
+    with _cache_lock: 
+        _cache.pop(key, None)
+    return result
 
 @app.post("/discuss")
 # could be post or reply
 def post_discussion(post:NewPost,user: dict = Depends(load_user)):
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
-        return conn.execute("""
-            insert into discussions (parent_id,user_id,user_name,message) values (%s,%s,%s,%s) returning *
-            """,(post.parent_id,user["id"],user["user_name"],post.message)
-        ).fetchone()
+    def fetch():
+        with pool.connection() as conn: 
+            return conn.execute("""
+                insert into discussions (parent_id,user_id,user_name,message) values (%s,%s,%s,%s) returning *
+                """,(post.parent_id,user["id"],user["user_name"],post.message)
+            ).fetchone()
+    return clearcache("discussions",fetch)
 
 @app.post("/discussions/like")
 def like_discussion(target_id:int,user: dict = Depends(load_user)):
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
-        return conn.execute("""
-            update discussions set likes = likes + 1 where id = %s returning likes
-            """,(target_id,)
-        ).fetchone() 
+    def fetch():
+        with pool.connection() as conn: 
+            return conn.execute("""
+                update discussions set likes = likes + 1 where id = %s returning likes
+                """,(target_id,)
+            ).fetchone() 
+    return clearcache("discussions",fetch)
 
 @app.get("/discussions")
 def get_discussion():
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
-        return conn.execute("""
-            select * from discussions where user_name != 'agent' or approval='passed' order by id desc 
-        """
-        ).fetchall()
+    def fetch():
+        with pool.connection() as conn: 
+            return conn.execute("""
+                select * from discussions where user_name != 'agent' or approval='passed' order by id desc 
+            """
+            ).fetchall()
+    return cacheit("discussions",fetch) 
 
 @app.get("/contributions")
 def get_contributions():
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :  
-        return conn.execute(""" 
-            select * from contributions order by id desc 
-        """
-        ).fetchall()
+    def fetch():
+        with pool.connection() as conn:  
+            return conn.execute(""" 
+                select * from contributions order by id desc 
+            """
+            ).fetchall()
+    return cacheit("contributions",fetch)
 
 @app.get("/offerings")
 def get_offerings():
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :  
-        return conn.execute(""" 
-            select * from offerings where approval = 'passed' order by id 
-        """
-        ).fetchall()
+    def fetch():
+        with pool.connection() as conn:  
+            return conn.execute(""" 
+                select * from offerings where approval = 'passed' order by id 
+            """
+            ).fetchall()
+    return cacheit("offerings",fetch)
 
 @app.post("/offers")
 def post_offers(post:offerPost,user: dict = Depends(load_user)):
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn : 
+    with pool.connection() as conn: 
         conn.execute("""
             insert into offers (user_id,user_name,request,message) values (%s,%s,%s,%s)
         """,(user["id"],user["user_name"],post.request,post.message)
@@ -180,7 +235,7 @@ def post_offers(post:offerPost,user: dict = Depends(load_user)):
 
 @app.post("/postinbox")
 def post_inbox(post:inboxPost,user: dict = Depends(load_user)):
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+    with pool.connection() as conn: 
         if user["role"] != "maintainer":
             m = conn.execute(
                 "select id, user_name from users where role = 'maintainer'"
@@ -202,7 +257,7 @@ def post_inbox(post:inboxPost,user: dict = Depends(load_user)):
 
 @app.get("/getinbox")
 def getinbox(user: dict = Depends(load_user)):
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+    with pool.connection() as conn: 
         return conn.execute("""
             select * from inbox where from_user = %s or to_user = %s order by id desc
         """,(user["id"],user["id"])
@@ -213,7 +268,7 @@ def username_check(user_name:str):
     RESERVED = {"agent", "maintainer", "handler", "system", "onefold", "admin", "root", "support", "staff", "mod", "moderator", "official"} 
     if user_name.strip().lower() in RESERVED:
         raise HTTPException(400, "That username is reserved.")
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+    with pool.connection() as conn: 
         response = conn.execute("""
             select user_name from users where lower(user_name) = %s  
         """,(user_name.strip().lower(),)
@@ -243,8 +298,7 @@ def login(body: GoogleLogin, response: Response,user_name:str | None = None, ori
     if not g.get("sub") or not g.get("email") or not g.get("email_verified"):
         raise HTTPException(401, "Verified Google account required")
     
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn :
-        
+    with pool.connection() as conn:
         user_id = conn.execute("""
             select id,user_name from users where google_sub = %s
         """,(g["sub"],)
@@ -295,7 +349,7 @@ def login(body: GoogleLogin, response: Response,user_name:str | None = None, ori
 def logout(flag:bool, response:Response,session: str | None = Cookie(default=None),user: dict = Depends(load_user)):
     if session : 
         token_hash = sha256(session.encode()).hexdigest()
-        with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
+        with pool.connection() as conn: 
             if flag : 
                 conn.execute("""
                     DELETE FROM sessions WHERE user_id = %s
