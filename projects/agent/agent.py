@@ -6,7 +6,7 @@ import time
 import psycopg
 from psycopg.rows import dict_row
 from prompt import prompt
-from config import model,effort,vm_port,vm_key,vm_user,vm_host,agent_url,system_url
+from config import model,effort,vm_port,vm_key,vm_user,vm_host,agent_url,system_url,max_context_size
 
 def get_lastid(tablenames):
     ids = [] 
@@ -99,8 +99,25 @@ def talky():
     mem = "" 
     sys_prompt = prompt 
     encoded = None 
+    safety_buffer = 50_000
+    limit = max_context_size - safety_buffer
     while True : 
-        model_output = ask(sys_prompt,mem,model,effort,encoded)
+        context_size = (len(sys_prompt) + len(mem)) // 4
+        if context_size > limit:
+            count = 0 
+            while True : 
+                count += 1 
+                mem = ask(f"summarise this as context_size {context_size} > {limit}",mem,model,"low",None)
+                context_size = (len(sys_prompt) + len(mem)) // 4
+                if context_size < limit:
+                    break
+                else:
+                    if count >= 3 : 
+                        mem = mem[-50_000:]
+                        context_size = (len(sys_prompt) + len(mem)) // 4
+                        break
+        user_input = f"context_size: ~{context_size} / {limit} tokens\n{mem}"
+        model_output = ask(sys_prompt,user_input,model,effort,encoded)
         response = json.loads(model_output)
         encoded = None
         record("agent",model_output)
@@ -108,11 +125,11 @@ def talky():
         if response["type"] == "command": 
             encoded, output = vming(response["command"])
             record("system",output)
-            mem+= f"onefold {output}" 
+            mem+= f"System: {output}" 
         elif response["type"] == "database":
             execute = fetch(response["command"])
             record("system",str(execute))
-            mem += f"execute {execute}"
+            mem += f"System: {execute}"
         elif response["type"] == "memory":
             command = (response.get("command") or "").strip() 
             text = (response.get("text") or "").strip()

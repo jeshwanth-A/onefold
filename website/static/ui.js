@@ -1,5 +1,6 @@
 const drawings = {
   logout: '<path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5m6-14 5 5-5 5m5-5H9"/>',
+  devices: '<path d="M11 16H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1M8 16v4m-3 0h6"/><rect x="14" y="9" width="8" height="13" rx="1.5"/><path d="M17.5 19h1"/>',
   inbox: '<path d="M3 12.5 5.3 5a2 2 0 0 1 1.9-1.5h9.6A2 2 0 0 1 18.7 5l2.3 7.5v5.7a2.3 2.3 0 0 1-2.3 2.3H5.3A2.3 2.3 0 0 1 3 18.2z"/><path d="M3.1 12.5h5.4a3.5 3.5 0 0 0 7 0H21"/>',
   fileCode:'<path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M13 2v6h6m-9 4-2.5 2.5L10 17m4-5 2.5 2.5L14 17"/>',
   table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14.5h18M9 9v11"/>',

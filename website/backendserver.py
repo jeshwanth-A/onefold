@@ -20,6 +20,8 @@ from google.auth.exceptions import GoogleAuthError, TransportError
 from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2 import id_token
 
+    
+
 class GoogleLogin(BaseModel):
     credential: str
     
@@ -208,11 +210,18 @@ def getinbox(user: dict = Depends(load_user)):
 
 @app.get("/usernamecheck")
 def username_check(user_name:str):
+    RESERVED = {"agent", "maintainer", "handler", "system", "onefold", "admin", "root", "support", "staff", "mod", "moderator", "official"} 
+    if user_name.strip().lower() in RESERVED:
+        raise HTTPException(400, "That username is reserved.")
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
-        return conn.execute("""
-            select user_name from users where user_name = %s  
-        """,(user_name.strip(),)
+        response = conn.execute("""
+            select user_name from users where lower(user_name) = %s  
+        """,(user_name.strip().lower(),)
         ).fetchone()
+        if response is None : 
+            return {"user_name": user_name}
+        else : 
+            raise HTTPException(400, "That username is taken")
 
 @app.post("/login")
 def login(body: GoogleLogin, response: Response,user_name:str | None = None, origin: str = Header(),session: str | None = Cookie(default=None)):
@@ -240,16 +249,18 @@ def login(body: GoogleLogin, response: Response,user_name:str | None = None, ori
             select id,user_name from users where google_sub = %s
         """,(g["sub"],)
         ).fetchone()
-        
         if user_id is None:
             if not user_name or not user_name.strip():
                 return {"response":"signup"}
             try : 
+                RESERVED = {"agent", "maintainer", "handler", "system", "onefold", "admin", "root", "support", "staff", "mod", "moderator", "official"} 
+                if user_name.strip().lower() in RESERVED:
+                    raise HTTPException(400, "That username is reserved.")
                 user_id = conn.execute("""
                         insert into users (google_sub,user_name,email) 
                         values (%s,%s,%s)
                         returning id
-                    """,(g["sub"],user_name.strip(),g["email"])
+                    """,(g["sub"],user_name.strip().lower(),g["email"])
                     ).fetchone()
             except psycopg.errors.UniqueViolation:
                 raise HTTPException(409, "Email or Name already linked to another account")
@@ -281,14 +292,20 @@ def login(body: GoogleLogin, response: Response,user_name:str | None = None, ori
     return {"message": "Logged in"}
 
 @app.post("/logout")
-def logout(response:Response,session: str | None = Cookie(default=None)):
+def logout(flag:bool, response:Response,session: str | None = Cookie(default=None),user: dict = Depends(load_user)):
     if session : 
         token_hash = sha256(session.encode()).hexdigest()
         with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn : 
-            conn.execute("""
-            DELETE FROM sessions WHERE token_hash = %s
-        """,(token_hash,)
-        )
+            if flag : 
+                conn.execute("""
+                    DELETE FROM sessions WHERE user_id = %s
+                """,(user["id"],)
+                )
+            else : 
+                conn.execute("""
+                    DELETE FROM sessions WHERE token_hash = %s
+                """,(token_hash,)
+                )
     response.delete_cookie("session", path="/", secure=True, httponly=True)
     return {"message": "Logged out"}
 

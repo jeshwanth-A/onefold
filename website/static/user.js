@@ -1,6 +1,7 @@
 import {$, avatar, icon, make, request, toast} from './ui.js';
 
-const profile = $('#profile'), menu = $('#accounts'), signOut = $('#sign-out');
+const profile = $('#profile'), menu = $('#accounts');
+const signOut = $('#sign-out'), signOutEverywhere = $('#sign-out-everywhere');
 const dialog = $('#sign-in'), title = $('#sign-in-title span'), reason = $('#sign-in-reason');
 const googleStep = $('#google-step'), googleButton = $('#google-button'), retry = $('#google-retry');
 const signup = $('#signup'), username = $('#username'), back = $('#change-google');
@@ -124,21 +125,28 @@ document.addEventListener('keydown', event => {
 });
 window.addEventListener('resize', closeMenu);
 
-signOut.onclick = async () => {
-  profile.disabled = signOut.disabled = true;
+signOut.onclick = () => logout(false);
+signOutEverywhere.onclick = () => logout(true);
+
+async function logout(everywhere) {
+  profile.disabled = signOut.disabled = signOutEverywhere.disabled = true;
   try {
-    await request('/logout', {method:'POST'});
-    sessionRequest++;
-    renderAccount(null);
-    tabs?.postMessage('changed');
-    window.google?.accounts.id.disableAutoSelect?.();
-  } catch {
-    toast('Couldn’t sign out. Please try again.');
+    await request('/logout?flag=' + everywhere, {method:'POST'});
+  } catch (problem) {
+    if (problem.status !== 401) {
+      toast('Couldn’t log out. Please try again.');
+      return;
+    }
+    if (everywhere) toast('Session expired. Sign in again to log out everywhere.');
   } finally {
-    signOut.disabled = profile.disabled = false;
-    (profile.hidden ? $('#open-sign-in') : profile).focus();
+    profile.disabled = signOut.disabled = signOutEverywhere.disabled = false;
   }
-};
+  sessionRequest++;
+  renderAccount(null);
+  tabs?.postMessage('changed');
+  window.google?.accounts.id.disableAutoSelect?.();
+  $('#open-sign-in').focus();
+}
 
 function feedback(message = '', problem = '') {
   status.textContent = message;
@@ -245,8 +253,7 @@ async function login(name) {
   const query = name ? '?' + new URLSearchParams({user_name:name}) : '';
   try {
     if (name) {
-      const {value} = await request('/usernamecheck' + query, {cache:'no-store'});
-      if (value) { feedback('', 'That username is taken. Choose another.'); return; }
+      await request('/usernamecheck' + query, {cache:'no-store'});
       feedback('Creating account…');
     }
     const {value} = await request('/login' + query, {

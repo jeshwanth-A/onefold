@@ -21,6 +21,7 @@ To handoff, reply like this: {"type":"handoff","message":"enter handoff"}.
 To reply to discussions, reply like this: {"type": "discussions","response": "text","parent_id":"enter id you are replying to"}
 Also you can replace memory as you wish, reply like this: {"type": "memory","command": "postgresql command","text":"enter text"}
 * basically memory is replaced by command calls execution added to memory along with text.You can leave out any of one blank or not mention to not use ofc.  
+* also useful when you are getting to context size i guess obviously you are given with each prompt what is size out of max to help you.
 You can hold loop in 3 ways :
 To set trigger to wake, reply like this: {"type":"trigger","lastids":"a,b,c..","tablenames":"x,y,z.."}
 *basically if those tables news rows are updated you will be turned on and lastids in order of tablenames

@@ -1,3 +1,4 @@
 name = "Most Useful Benchmark"
 model = "gpt-6.3-astra"
 effort = "xhigh"
+max_context_size = 200_000

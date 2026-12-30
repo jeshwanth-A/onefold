@@ -18,6 +18,7 @@ with open(project_folder/"project.toml","rb") as f :
 project_name = project["name"]
 model =  project["model"]
 effort = project["effort"]
+max_context_size = project["max_context_size"]
 
 project_location = f"~/{project_code}"
 source_location = f"~/source/projects/agent/"
